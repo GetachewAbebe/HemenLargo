@@ -312,10 +312,146 @@
   }
 }
 
-/* Matches the deep teal sidebar inside the app. */
-.auth-brand-panel {
+/* ---------- Look: the app's deep panel, with the form on a light sheet that curves into it ---------- */
+
+.auth-viewport-wrapper {
   background:
-    radial-gradient(520px 360px at 0% 0%, rgba(45, 212, 191, 0.28), transparent 70%),
-    radial-gradient(420px 320px at 100% 100%, rgba(34, 211, 238, 0.14), transparent 70%),
-    linear-gradient(160deg, #0b3b37 0%, #0a2f2c 55%, #08231f 100%);
+    radial-gradient(620px 460px at 46% -8%, rgba(45, 212, 191, 0.3), transparent 70%),
+    radial-gradient(560px 460px at -6% 106%, rgba(14, 116, 144, 0.42), transparent 70%),
+    linear-gradient(168deg, #0a4f4b 0%, #07383d 42%, #04202c 100%);
+}
+
+/* The light sheet behind the form. */
+.auth-viewport-wrapper::before {
+  content: "";
+  grid-area: 1 / 2;
+  border-radius: 56px 0 0 56px;
+  background: var(--bg-main);
+  box-shadow: -24px 0 60px -30px rgba(2, 20, 28, 0.8);
+}
+
+.auth-brand-panel {
+  grid-area: 1 / 1;
+  gap: 34px;
+  background: none;
+}
+
+.auth-brand-panel::before,
+.auth-brand-panel::after {
+  display: none;
+}
+
+.auth-card-container {
+  grid-area: 1 / 2;
+  position: relative;
+}
+
+.auth-brand-logo {
+  gap: 16px;
+  font-size: 1.7rem;
+  letter-spacing: -0.03em;
+}
+
+.auth-brand-logo span {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #5eead4, #14b8a6 50%, #0891b2);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 18px 32px -12px rgba(2, 30, 38, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.auth-brand-panel h2 {
+  max-width: 460px;
+  font-size: clamp(1.9rem, 3vw, 2.7rem);
+  letter-spacing: -0.03em;
+}
+
+.auth-brand-panel li {
+  align-items: center;
+}
+
+.auth-brand-panel li > span {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: #99f6e4;
+}
+
+.auth-brand-title {
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+
+.auth-dock-btn {
+  height: 40px;
+}
+
+.auth-dock-btn.dock-active {
+  color: #0b4f4b;
+  font-weight: 700;
+}
+
+.auth-text-input {
+  height: 48px !important;
+}
+
+.auth-submit-btn {
+  height: 50px;
+  background: linear-gradient(120deg, #0f766e, #0e7490);
+  font-weight: 700;
+  box-shadow: 0 14px 26px -14px rgba(8, 58, 75, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.auth-submit-btn:hover:not(:disabled) {
+  background: linear-gradient(120deg, #0b5f59, #0b5f78);
+}
+
+/* Phones and small tablets: the logo on top, the sheet rises from below. */
+@media (max-width: 860px) {
+  .auth-viewport-wrapper {
+    grid-template-rows: auto 1fr;
+  }
+
+  .auth-viewport-wrapper::before {
+    grid-area: 2 / 1;
+    border-radius: 32px 32px 0 0;
+    box-shadow: none;
+  }
+
+  .auth-brand-panel {
+    display: flex;
+    align-items: center;
+    padding: 30px 24px 26px;
+  }
+
+  .auth-brand-panel h2,
+  .auth-brand-panel ul {
+    display: none;
+  }
+
+  .auth-brand-logo {
+    gap: 14px;
+    font-size: 1.5rem;
+  }
+
+  .auth-brand-logo span {
+    width: 54px;
+    height: 54px;
+    border-radius: 17px;
+  }
+
+  .auth-card-container {
+    grid-area: 2 / 1;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  .auth-brand-title {
+    font-size: 1.7rem;
+  }
 }

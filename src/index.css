@@ -345,46 +345,9 @@ input[type="number"] {
   }
 }
 
-/* Printable Styles - Optimized for 80mm/58mm Thermal Paper & Office Printers */
+/* Printing a page leaves out the menus. */
 @media print {
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-  }
-  .no-print,
-  .app-sidebar,
-  .app-topbar,
-  .app-mobile-nav,
-  .app-body-layout,
-  .receipt-modal-actions-bar {
+  .no-print {
     display: none !important;
   }
-  .receipt-modal-backdrop {
-    position: static !important;
-    background: transparent !important;
-    padding: 0 !important;
-    inset: auto !important;
-    display: block !important;
-    width: 100% !important;
-  }
-  .receipt-modal-dialog {
-    box-shadow: none !important;
-    border: none !important;
-    background: transparent !important;
-    padding: 0 !important;
-    max-width: 100% !important;
-    transform: none !important;
-  }
-  .receipt-paper,
-  .receipt-container {
-    width: 100% !important;
-    max-width: 80mm !important;
-    margin: 0 auto !important;
-    padding: 8px 0 !important;
-    box-shadow: none !important;
-    border: none !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-  }
 }
-

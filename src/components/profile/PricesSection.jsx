@@ -34,7 +34,7 @@ const parsePrice = (text) => {
 
 /**
  * Selling prices for every tank in one place. Prices still belong to each product, so the
- * register, receipts and Inventory all read the same numbers.
+ * register and Inventory all read the same numbers.
  */
 export default function PricesSection() {
   const { products = [], isOwner, currency, handleUpdateProduct, showToast } = useApp();

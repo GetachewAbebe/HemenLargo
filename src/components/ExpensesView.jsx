@@ -244,7 +244,7 @@ export default function ExpensesView() {
                     // An older record under Other keeps showing what it was filed as.
                     const oldCategory = group.id === "Other" ? categoryInfo(exp.category).label : "Other";
                     return (
-                      <tr key={exp.id} className="sh-row is-static">
+                      <tr key={exp.id} className="sh-row">
                         <td className="sh-time">
                           {formatShopDate(exp.date, calendarSystem)}
                           <span className="sh-sub">{formatShopTime(exp.date)}</span>

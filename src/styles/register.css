@@ -748,7 +748,6 @@
 }
 
 .sh-row {
-  cursor: pointer;
   transition: background var(--transition-fast);
 }
 
@@ -768,7 +767,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sh-receipt-id,
+.sh-sale-id,
 .sh-sub {
   display: block;
   font-size: 0.72rem;
@@ -1045,8 +1044,8 @@
   padding: 18px 22px;
   border-bottom: none;
   background:
-    radial-gradient(circle at 92% -40%, rgba(255, 255, 255, 0.22), transparent 55%),
-    linear-gradient(120deg, #0f766e 0%, #0d9488 55%, #14b8a6 100%);
+    radial-gradient(circle at 100% 0%, rgba(45, 212, 191, 0.38), transparent 58%),
+    linear-gradient(135deg, #0a4f4b 0%, #07383d 55%, #04202c 100%);
   color: #fff;
 }
 
@@ -1125,7 +1124,9 @@
 .rg-checkout {
   padding: 16px 22px;
   border-top: none;
-  background: linear-gradient(120deg, #0f766e 0%, #0d9488 60%, #14b8a6 100%);
+  background:
+    radial-gradient(circle at 100% 100%, rgba(45, 212, 191, 0.38), transparent 58%),
+    linear-gradient(135deg, #0a4f4b 0%, #07383d 55%, #04202c 100%);
 }
 
 .rg-checkout-total,
@@ -1174,7 +1175,7 @@
 }
 
 
-/* ---------- Below the form: today's totals and the latest receipts ---------- */
+/* ---------- Below the form: today's totals and the latest sales ---------- */
 
 .rg-overview {
   display: grid;

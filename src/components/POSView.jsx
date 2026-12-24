@@ -17,7 +17,7 @@ import { formatEthiopianDate } from "../utils/ethiopianDate";
 
 const WALK_IN = "Walk-in Customer";
 
-function generateReceiptId() {
+function generateSaleId() {
   const d = new Date();
   const datePart = `${d.getFullYear().toString().slice(-2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
   return createRecordId(`REC-${datePart}`);
@@ -46,7 +46,7 @@ export default function POSView(props) {
   const currency = props.currency ?? context.currency;
   const onCompleteSale = props.onCompleteSale ?? context.handleCompleteSale;
   const isActive = props.isActive ?? true;
-  const { setActiveTab, setActiveReceipt } = context;
+  const { setActiveTab } = context;
 
   const [selectedId, setSelectedId] = useState(null);
   const [litersInput, setLitersInput] = useState("");
@@ -187,7 +187,7 @@ export default function POSView(props) {
 
     soundFX.playCheckoutChime();
     onCompleteSale({
-      id: generateReceiptId(),
+      id: generateSaleId(),
       date: saleDateFor(isBackDated ? dayValue : null).toISOString(),
       customerName: trimmedName || WALK_IN,
       customerPhone: customerPhone.trim() || "N/A",
@@ -216,7 +216,7 @@ export default function POSView(props) {
     if (!isActive) return undefined;
     const onKey = (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.key !== "Enter") return;
-      if (document.querySelector("[role='dialog'], .modal-backdrop, .receipt-modal-backdrop")) return;
+      if (document.querySelector("[role='dialog'], .modal-backdrop")) return;
       e.preventDefault();
       checkoutRef.current();
     };
@@ -437,7 +437,6 @@ export default function POSView(props) {
         currency={currency}
         calendarSystem={context.config?.calendarSystem || "ethiopian"}
         now={now}
-        onSelectReceipt={setActiveReceipt}
         onOpenHistory={() => setActiveTab("history")}
       />
     </div>

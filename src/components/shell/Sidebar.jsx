@@ -29,7 +29,7 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
-      if (document.querySelector("[role='dialog'], .modal-backdrop, .receipt-modal-backdrop")) return;
+      if (document.querySelector("[role='dialog'], .modal-backdrop")) return;
       if (["s", "S", "q", "Q"].includes(e.key)) {
         e.preventDefault();
         soundFX.playPop();

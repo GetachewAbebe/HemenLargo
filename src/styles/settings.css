@@ -241,42 +241,6 @@
   color: var(--text-muted);
 }
 
-.set-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--primary-tint);
-  border: 1px solid var(--glass-border-teal);
-}
-
-.set-preview span {
-  font-size: 0.76rem;
-  color: var(--primary-strong);
-}
-
-.set-preview strong {
-  font-family: var(--font-heading);
-  font-size: 1.1rem;
-  color: var(--primary-strong);
-}
-
-.set-preview.is-ok {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  color: var(--accent-emerald);
-  background: var(--emerald-tint);
-  border-color: transparent;
-}
-
-.set-preview.is-ok strong {
-  font-family: var(--font-body);
-  font-size: 0.9rem;
-  color: inherit;
-}
-
 .set-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

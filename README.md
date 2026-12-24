@@ -1,6 +1,6 @@
 # Sukie POS
 
-Sukie is an offline-capable point-of-sale and shop management app for liquid soap sales. It includes inventory, sales, expenses, customer debts, receipts, and Ethiopian calendar formatting.
+Sukie is an offline-capable point-of-sale and shop management app for liquid soap sales. It includes inventory, sales, expenses, customer debts, and Ethiopian calendar formatting.
 
 ## Requirements
 
@@ -104,7 +104,7 @@ Production builds include a Content-Security-Policy that only allows scripts fro
 
 The production service worker pre-caches the app shell and build assets. Every change is first saved to a per-shop outbox in the browser and then sent to the cloud in order, so a closed tab, restart, or dropped connection never loses a change, and changes reach the cloud in the order they were made. Requests time out after 20 seconds and are retried later. All cloud operations are idempotent, so a change re-sent after a crash is not applied twice. Live updates from other devices are paused until the outbox is empty.
 
-If the cloud **rejects** a change (for example, a sale recorded offline for stock that another device already sold, or an owner-only action on a cashier device), it is moved to **Settings → Sync issues** instead of blocking later changes. From there you can retry it, discard it (the device then reloads the cloud's data), or export the list as JSON. The footer distinguishes synced, pending, offline, and sync-issue states. Do not clear browser site data while pending changes remain. Offline receipts and changes are device-local until sync completes.
+If the cloud **rejects** a change (for example, a sale recorded offline for stock that another device already sold, or an owner-only action on a cashier device), it is moved to **Settings → Sync issues** instead of blocking later changes. From there you can retry it, discard it (the device then reloads the cloud's data), or export the list as JSON. The footer distinguishes synced, pending, offline, and sync-issue states. Do not clear browser site data while pending changes remain. Offline sales and changes are device-local until sync completes.
 
 If the cloud can't be reached at start-up, a user who is still signed in on the device gets the shop from local data after a few seconds, even if the sign-in has expired. Nothing is sent or reloaded until the sign-in is renewed; the app retries every 30 seconds.
 

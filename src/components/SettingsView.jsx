@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Check, Download, RefreshCw, RotateCcw, Trash2, Upload, Volume2, VolumeX } from "lucide-react";
 import { exportAllDataAsJSON } from "../utils/storage";
 import { soundFX } from "../utils/audio";
-import { formatEthiopianDate } from "../utils/ethiopianDate";
 import { useApp } from "../context";
 import { useSyncStatus } from "../hooks/useSyncStatus";
 import { formatShopDate, formatShopTime, localDateKey } from "../services/formatters";
@@ -54,13 +53,6 @@ const describeOperation = (op, currency) => {
   }
 };
 
-const CALENDAR_STYLES = [
-  ["amharic", "Amharic"],
-  ["full", "Amharic, long"],
-  ["latin", "English"],
-  ["geez", "Ge'ez numerals"],
-];
-
 function SectionHead({ title, children }) {
   return (
     <header className="set-head">
@@ -107,7 +99,7 @@ function ShopSection({ config, onSaveConfig }) {
         flash();
       }}
     >
-      <SectionHead title="Shop details">Printed at the top and bottom of every receipt.</SectionHead>
+      <SectionHead title="Shop details">The name and contact details of your shop.</SectionHead>
       <div className="form-group-row">
         <div className="form-group">
           <label className="form-label" htmlFor="set-shop">
@@ -156,71 +148,10 @@ function ShopSection({ config, onSaveConfig }) {
           />
         </div>
       </div>
-      <div className="form-group">
-        <label className="form-label" htmlFor="set-footer">
-          Receipt footer
-        </label>
-        <input id="set-footer" type="text" className="form-input" placeholder="e.g. Thank you! Bring your bottle back." {...field("receiptFooter")} />
-      </div>
       <footer className="set-actions">
         <SavedNote show={saved} />
         <button type="submit" className="ui-btn ui-btn--primary">
           Save shop details
-        </button>
-      </footer>
-    </form>
-  );
-}
-
-/* ---------- Calendar ---------- */
-
-function CalendarSection({ config, onSaveConfig }) {
-  const [style, setStyle] = useState(
-    CALENDAR_STYLES.some(([id]) => id === config.calendarStyle) ? config.calendarStyle : "amharic"
-  );
-  const [now] = useState(() => new Date());
-  const [saved, flash] = useFlash();
-
-  return (
-    <form
-      className="set-section"
-      onSubmit={(e) => {
-        e.preventDefault();
-        soundFX.playPop();
-        onSaveConfig({ ...config, calendarSystem: "ethiopian", calendarStyle: style });
-        flash();
-      }}
-    >
-      <SectionHead title="Calendar">
-        Every date in the app uses the Ethiopian calendar. Choose how dates are written on receipts.
-      </SectionHead>
-
-      <div className="form-group">
-        <span className="form-label">Receipt date style</span>
-        <div className="chip-row">
-          {CALENDAR_STYLES.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={`chip${style === id ? " is-selected" : ""}`}
-              aria-pressed={style === id}
-              onClick={() => setStyle(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="set-preview">
-        <span>Today looks like</span>
-        <strong>{formatEthiopianDate(now, style)}</strong>
-      </div>
-
-      <footer className="set-actions">
-        <SavedNote show={saved} />
-        <button type="submit" className="ui-btn ui-btn--primary">
-          Save calendar
         </button>
       </footer>
     </form>
@@ -469,8 +400,6 @@ function MaintenanceSection({ onClearTransactionsOnly, onResetDefaults }) {
 /** One settings section, chosen by `section`. Rendered inside the account dialog. */
 export default function SettingsView({ section, config, shopId, onSaveConfig, onResetDefaults, onImportData, onClearTransactionsOnly }) {
   switch (section) {
-    case "calendar":
-      return <CalendarSection config={config} onSaveConfig={onSaveConfig} />;
     case "backup":
       return <BackupSection config={config} shopId={shopId} onImportData={onImportData} />;
     case "sound":

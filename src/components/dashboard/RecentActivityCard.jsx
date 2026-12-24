@@ -9,8 +9,8 @@ const money = (value) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const liters = (value) => (Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
 
-/** The newest sales and expenses in one list. A sale opens its receipt. */
-export default function RecentActivityCard({ sales, expenses, describeDate, onSelectReceipt, onOpenHistory }) {
+/** The newest sales and expenses in one list. */
+export default function RecentActivityCard({ sales, expenses, describeDate, onOpenHistory }) {
   const activity = useMemo(() => {
     const items = [
       ...sales.map((s) => ({ kind: "sale", date: s.date, data: s })),
@@ -37,7 +37,7 @@ export default function RecentActivityCard({ sales, expenses, describeDate, onSe
           {activity.map(({ kind, data }) =>
             kind === "sale" ? (
               <li key={`s-${data.id}`}>
-                <button type="button" className="db-activity-row" onClick={() => onSelectReceipt(data)}>
+                <div className="db-activity-row">
                   <span className="db-activity-icon is-sale">
                     <ReceiptText size={15} />
                   </span>
@@ -48,7 +48,7 @@ export default function RecentActivityCard({ sales, expenses, describeDate, onSe
                     </span>
                   </span>
                   <span className="db-activity-amount is-in">+{money(data.total)}</span>
-                </button>
+                </div>
               </li>
             ) : (
               <li key={`e-${data.id}`}>

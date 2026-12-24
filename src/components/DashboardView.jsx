@@ -83,7 +83,7 @@ export default function DashboardView() {
   const sales = context.sales ?? EMPTY_ARR;
   const expenses = context.expenses ?? EMPTY_ARR;
   const config = context.config ?? {};
-  const { setActiveTab, setActiveReceipt, handleRestockLiters, handleAddExpense } = context;
+  const { setActiveTab, handleRestockLiters, handleAddExpense } = context;
   const currency = config.currency || "ETB";
   const calendarSystem = config.calendarSystem || "ethiopian";
 
@@ -281,7 +281,6 @@ export default function DashboardView() {
               sales={sales}
               expenses={expenses}
               describeDate={describeDate}
-              onSelectReceipt={setActiveReceipt}
               onOpenHistory={() => setActiveTab("history")}
             />
           </div>

@@ -11,8 +11,8 @@ const money = (value) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const liters = (value) => (Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
 
-/** Below the sale form: today's totals and the latest receipts. */
-export default function SalesOverview({ sales, products, currency, calendarSystem, now, onSelectReceipt, onOpenHistory }) {
+/** Below the sale form: today's totals and the latest sales. */
+export default function SalesOverview({ sales, products, currency, calendarSystem, now, onOpenHistory }) {
   const { today, totals, byProduct, payments } = useMemo(() => {
     const range = getPeriodRange("today", now, calendarSystem);
     const todaySales = filterByWindow(sales, range.start, range.end);
@@ -86,7 +86,7 @@ export default function SalesOverview({ sales, products, currency, calendarSyste
         <header className="db-card-head">
           <div>
             <h3>Latest sales</h3>
-            <p>Tap a sale to open its receipt</p>
+            <p>The newest sales first</p>
           </div>
           <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={onOpenHistory}>
             Sales history <ArrowRight size={14} aria-hidden="true" />
@@ -98,7 +98,7 @@ export default function SalesOverview({ sales, products, currency, calendarSyste
           <ul className="db-activity rg-latest">
             {latest.map((sale) => (
               <li key={sale.id}>
-                <button type="button" className="db-activity-row" onClick={() => onSelectReceipt(sale)}>
+                <div className="db-activity-row">
                   <span className="db-activity-icon is-sale" aria-hidden="true">
                     <ReceiptText size={15} />
                   </span>
@@ -111,7 +111,7 @@ export default function SalesOverview({ sales, products, currency, calendarSyste
                     </span>
                   </span>
                   <span className="db-activity-amount is-in">{money(sale.total)}</span>
-                </button>
+                </div>
               </li>
             ))}
           </ul>

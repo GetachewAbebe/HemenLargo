@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   AlertTriangle,
-  CalendarDays,
   Check,
   Cloud,
   DatabaseBackup,
@@ -50,7 +49,7 @@ function ProfileSection({ currentUser, config, onUpdateUser, onLogout }) {
       <form className="set-section" onSubmit={save}>
         <header className="set-head">
           <h3>Your profile</h3>
-          <p>Your name appears on the receipts you print.</p>
+          <p>Your name is shown in the menu.</p>
         </header>
         {error && (
           <div className="set-alert" role="alert">
@@ -153,7 +152,6 @@ export default function ProfileModal({
     },
     { id: "shop", label: "Shop details", icon: Store },
     { id: "prices", label: "Prices", icon: Tag },
-    { id: "calendar", label: "Calendar", icon: CalendarDays },
     { id: "backup", label: "Backup", icon: DatabaseBackup },
     { id: "sound", label: "Sound", icon: Volume2 },
     ...(isOwner ? [{ id: "reset", label: "Reset", icon: RotateCcw }] : []),

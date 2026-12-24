@@ -10,7 +10,6 @@ export default function SalesHubView({
   sales: propSales,
   config: propConfig,
   currency: propCurrency,
-  onSelectReceipt: propOnSelectReceipt,
   onVoidSale: propOnVoidSale,
 }) {
   const context = useApp();
@@ -18,7 +17,6 @@ export default function SalesHubView({
   const products = context.products ?? [];
   const config = propConfig ?? context.config ?? {};
   const currency = propCurrency ?? config.currency ?? "ETB";
-  const onSelectReceipt = propOnSelectReceipt ?? context.setActiveReceipt;
   const onVoidSale = propOnVoidSale ?? context.handleVoidSale;
   const canVoid = context.isOwner;
 
@@ -41,7 +39,6 @@ export default function SalesHubView({
           sales={sales}
           calendarSystem={config.calendarSystem}
           currency={currency}
-          onSelectReceipt={onSelectReceipt}
           onVoidSale={canVoid ? onVoidSale : null}
           onEditSale={canVoid ? setEditingSale : null}
         />

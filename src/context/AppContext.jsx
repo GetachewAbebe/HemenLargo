@@ -92,7 +92,6 @@ export function AppProvider({ children }) {
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   // Modal & Toast States
-  const [activeReceipt, setActiveReceipt] = useState(null);
   const [toast, setToast] = useState(null);
 
   // Latest data, readable synchronously by handlers. Updated immediately on every
@@ -188,7 +187,6 @@ export function AppProvider({ children }) {
       activeShopId: null,
     };
     setActiveShopId(null);
-    setActiveReceipt(null);
     setConfig(INITIAL_SHOP_CONFIG);
     setProducts(INITIAL_PRODUCTS);
     setSales(INITIAL_SALES);
@@ -240,7 +238,8 @@ export function AppProvider({ children }) {
   // change, and changes always reach the cloud in the order they were made. All cloud
   // operations are idempotent, so a change that is re-sent after a crash is harmless.
   const submitCloudOperation = useCallback(
-    async (type, payload) => {
+    // doneMessage: what was just done, kept in the message shown when the cloud is unreachable.
+    async (type, payload, doneMessage = "Saved on this device.") => {
       const shopId = latest.current.activeShopId;
       if (!shopId) return false;
       const operation = { type, payload };
@@ -262,7 +261,7 @@ export function AppProvider({ children }) {
       refreshSyncState(shopId);
       if (!isOnline()) {
         showToast(
-          `Saved on this device. ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`,
+          `${doneMessage} ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`,
           "warning",
         );
         return true;
@@ -273,7 +272,7 @@ export function AppProvider({ children }) {
       } catch (error) {
         console.warn(`Cloud operation "${type}" will be retried:`, error);
         showToast(
-          `Saved on this device. ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`,
+          `${doneMessage} ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`,
           "warning",
         );
       }
@@ -492,10 +491,11 @@ export function AppProvider({ children }) {
       }
 
       commit(updates);
-      void submitCloudOperation("sale", newSale);
 
-      setActiveReceipt(newSale);
-      showToast(`Sale recorded successfully! Total: ${newSale.total.toFixed(2)} ${config.currency}`);
+      const change = newSale.changeDue > 0 ? ` · Change: ${newSale.changeDue.toFixed(2)} ${config.currency}` : "";
+      const message = `Sale recorded. Total: ${newSale.total.toFixed(2)} ${config.currency}${change}`;
+      showToast(message);
+      void submitCloudOperation("sale", newSale, `${message}.`);
     },
     [commit, submitCloudOperation, showToast],
   );
@@ -517,7 +517,7 @@ export function AppProvider({ children }) {
       });
       void submitCloudOperation("void_sale", { saleId: saleToVoid.id });
 
-      showToast(`Receipt ${saleToVoid.id} voided. Stock returned to tanks!`, "info");
+      showToast(`Sale ${saleToVoid.id} deleted. Stock returned to tanks!`, "info");
     },
     [commit, requireOwner, submitCloudOperation, showToast],
   );
@@ -796,8 +796,6 @@ export function AppProvider({ children }) {
       sales,
       expenses,
       debts,
-      activeReceipt,
-      setActiveReceipt,
       toast,
       showToast,
       currency,
@@ -844,7 +842,6 @@ export function AppProvider({ children }) {
       sales,
       expenses,
       debts,
-      activeReceipt,
       toast,
       showToast,
       currency,

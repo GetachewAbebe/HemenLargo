@@ -106,7 +106,7 @@ export default function AnalyticsView({
             </thead>
             <tbody>
               {months.map((month) => (
-                <tr key={month.key} className="sh-row is-static">
+                <tr key={month.key} className="sh-row">
                   <td>
                     <span className="sh-customer">{month.label}</span>
                     {month.isCurrent && <span className="sh-sub">So far</span>}

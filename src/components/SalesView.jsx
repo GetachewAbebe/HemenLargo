@@ -46,7 +46,6 @@ export default function SalesView({
   sales,
   calendarSystem = "ethiopian",
   currency = "ETB",
-  onSelectReceipt,
   onVoidSale,
   onEditSale,
 }) {
@@ -116,7 +115,7 @@ export default function SalesView({
   const exportCsv = () => {
     if (!filtered.length) return;
     soundFX.playPop();
-    const header = ["Receipt", "Date", "Time", "Customer", "Phone", "Payment", "Items", "Liters", "Subtotal", "Discount", "Total"];
+    const header = ["Sale no.", "Date", "Time", "Customer", "Phone", "Payment", "Items", "Liters", "Subtotal", "Discount", "Total"];
     const rows = filtered.map((sale) =>
       [
         csvCell(sale.id),
@@ -158,7 +157,7 @@ export default function SalesView({
       label: "Number of sales",
       value: filtered.length.toLocaleString("en-US"),
       unit: filtered.length === 1 ? "sale" : "sales",
-      sub: "Receipts in this list",
+      sub: "In this list",
     },
     {
       icon: Droplets,
@@ -174,7 +173,7 @@ export default function SalesView({
       label: "Average sale",
       value: money(totals.average),
       unit: currency,
-      sub: "Per receipt",
+      sub: "Per sale",
     },
   ];
 
@@ -191,7 +190,7 @@ export default function SalesView({
           <Search size={17} aria-hidden="true" />
           <input
             type="search"
-            placeholder="Search receipt, customer, phone or product"
+            placeholder="Search sale number, customer, phone or product"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -280,10 +279,10 @@ export default function SalesView({
                 {group.sales.map((sale) => {
                   const hasPhone = sale.customerPhone && sale.customerPhone !== "N/A";
                   return (
-                    <tr key={sale.id} className="sh-row" onClick={() => onSelectReceipt(sale)}>
+                    <tr key={sale.id} className="sh-row">
                       <td className="sh-time">
                         {formatShopTime(sale.date)}
-                        <span className="sh-receipt-id" title={sale.id}>
+                        <span className="sh-sale-id" title={sale.id}>
                           {sale.id.slice(0, 17)}
                         </span>
                       </td>
@@ -305,16 +304,7 @@ export default function SalesView({
                         <span className={`ui-badge ${PAYMENT_BADGE[sale.paymentMethod] || ""}`}>{paymentLabel(sale.paymentMethod)}</span>
                       </td>
                       <td className="num sh-total">{money(sale.total)}</td>
-                      <td className="sh-actions" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--ghost ui-btn--sm"
-                          onClick={() => onSelectReceipt(sale)}
-                          title="View or print receipt"
-                        >
-                          <ReceiptText size={15} aria-hidden="true" />
-                          Receipt
-                        </button>
+                      <td className="sh-actions">
                         {onEditSale && (
                           <button
                             type="button"

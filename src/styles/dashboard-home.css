@@ -379,15 +379,6 @@
   text-align: left;
 }
 
-button.db-activity-row {
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-button.db-activity-row:hover {
-  background: var(--bg-hover);
-}
-
 .db-activity-icon {
   width: 32px;
   height: 32px;
@@ -1108,16 +1099,17 @@ button.db-activity-row:hover {
   }
 }
 
-/* ---------- Dashboard main cards: the same deep colors as the side panel ---------- */
+/* ---------- Main card of every page: the same deep colors as the side panel ---------- */
 
-.db-page :is(.stat-card--hero, .db-drawer-hero) {
+.stat-card--hero,
+.db-drawer-hero {
   background:
     radial-gradient(circle at 100% 0%, rgba(45, 212, 191, 0.38), transparent 58%),
     linear-gradient(135deg, #0a4f4b 0%, #07383d 55%, #04202c 100%);
   box-shadow: 0 14px 28px -14px rgba(4, 32, 44, 0.75);
 }
 
-.db-page .stat-card--hero .stat-card-icon {
+.stat-card--hero .stat-card-icon {
   background: linear-gradient(145deg, #5eead4, #14b8a6 50%, #0891b2);
   box-shadow: 0 8px 16px -8px rgba(2, 30, 38, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }

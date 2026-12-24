@@ -18,10 +18,6 @@
   }
 }
 
-.sh-row.is-static {
-  cursor: default;
-}
-
 .ex-note {
   max-width: 420px;
   overflow: hidden;

@@ -6,9 +6,9 @@ import { formatEthiopianDate } from "../../utils/ethiopianDate";
 
 const PAGES = {
   dashboard: { title: "Dashboard", subtitle: "How the shop is doing today" },
-  sales: { title: "Sales", subtitle: "Ring up refills and review receipts" },
-  pos: { title: "Sales", subtitle: "Ring up refills and review receipts" },
-  history: { title: "Sales history", subtitle: "Every receipt, searchable and editable" },
+  sales: { title: "Sales", subtitle: "Ring up refills and see the latest sales" },
+  pos: { title: "Sales", subtitle: "Ring up refills and see the latest sales" },
+  history: { title: "Sales history", subtitle: "Every sale, searchable and editable" },
   inventory: { title: "Inventory", subtitle: "Tank levels, prices and restocks" },
   expenses: { title: "Expenses", subtitle: "What the shop spends" },
 };

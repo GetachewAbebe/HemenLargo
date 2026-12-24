@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { soundFX } from "../../utils/audio";
 import { OWN_BOTTLE_DISCOUNT } from "../../constants/containers";
 
-// Discount and receipt note: collapsed by default, but the summary line
+// Discount and note: collapsed by default, but the summary line
 // always says when something non-default is set, so nothing is applied unnoticed.
 export default function SaleOptions({
   currency,
@@ -76,7 +76,7 @@ export default function SaleOptions({
           </div>
 
           <label className="rg-field">
-            <span className="rg-label">Receipt note</span>
+            <span className="rg-label">Note</span>
             <input
               type="text"
               placeholder="Optional"

@@ -3,7 +3,6 @@ import Sidebar from "./components/shell/Sidebar";
 import TopBar from "./components/shell/TopBar";
 import InventoryView from "./components/InventoryView";
 import DashboardView from "./components/DashboardView";
-import ReceiptModal from "./components/ReceiptModal";
 import AuthScreen from "./components/auth/AuthScreen";
 import SetNewPasswordScreen from "./components/auth/SetNewPasswordScreen";
 import ProfileModal from "./components/profile/ProfileModal";
@@ -71,8 +70,6 @@ function AppContent() {
     config,
     sales,
     toast,
-    activeReceipt,
-    setActiveReceipt,
     handleVoidSale,
     handleSaveConfig,
     handleResetDefaults,
@@ -273,7 +270,6 @@ function AppContent() {
                 sales={sales}
                 config={config}
                 currency={config.currency}
-                onSelectReceipt={(sale) => setActiveReceipt(sale)}
                 onVoidSale={handleVoidSale}
               />
             )}
@@ -308,15 +304,6 @@ function AppContent() {
           onResetDefaults={handleResetDefaults}
           onClearTransactionsOnly={handleClearTransactionsOnly}
           onImportData={handleImportData}
-        />
-      )}
-
-      {/* Printable Receipt Modal */}
-      {activeReceipt && (
-        <ReceiptModal
-          receipt={activeReceipt}
-          config={config}
-          onClose={() => setActiveReceipt(null)}
         />
       )}
     </div>
