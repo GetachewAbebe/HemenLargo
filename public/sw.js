@@ -1,5 +1,9 @@
 const CACHE_PREFIX = "sukie-pos-";
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+// Replaced with a per-build hash by vite.config.js, so every deploy installs fresh.
+const CACHE_NAME = `${CACHE_PREFIX}__SUKIE_BUILD_ID__`;
+// Google Fonts files are immutable, so they get their own cache that survives deploys.
+const FONT_CACHE = `${CACHE_PREFIX}fonts`;
+const FONT_HOSTS = new Set(["fonts.googleapis.com", "fonts.gstatic.com"]);
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -36,7 +40,7 @@ self.addEventListener("activate", (event) => {
     caches.keys()
       .then((cacheNames) => Promise.all(
         cacheNames
-          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME && name !== FONT_CACHE)
           .map((name) => caches.delete(name))
       ))
       .then(() => self.clients.claim())
@@ -46,6 +50,24 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const requestUrl = new URL(event.request.url);
+
+  // Cache fonts so the app keeps its typeface offline. Stylesheet <link>s load in no-cors
+  // mode, so their responses are opaque (status 0) and are cached as they are.
+  if (FONT_HOSTS.has(requestUrl.hostname)) {
+    event.respondWith(
+      caches.open(FONT_CACHE).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const response = await fetch(event.request);
+        if (response.ok || response.type === "opaque") {
+          event.waitUntil(cache.put(event.request, response.clone()));
+        }
+        return response;
+      })
+    );
+    return;
+  }
+
   if (requestUrl.origin !== self.location.origin) return;
 
   if (event.request.mode === "navigate") {

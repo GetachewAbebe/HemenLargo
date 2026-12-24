@@ -8,6 +8,7 @@ import AuthScreen from "./components/auth/AuthScreen";
 import SetNewPasswordScreen from "./components/auth/SetNewPasswordScreen";
 import ProfileModal from "./components/profile/ProfileModal";
 import Toast from "./components/common/Toast";
+import UpdateBanner from "./components/common/UpdateBanner";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import { AppProvider, useApp } from "./context";
 import {
@@ -219,6 +220,7 @@ function AppContent() {
     <div className="app-root-container">
       {/* Toast Notification */}
       <Toast toast={toast} />
+      <UpdateBanner />
 
       <Sidebar
         currentUser={currentUser}
@@ -243,9 +245,7 @@ function AppContent() {
               />
             )}
             {activeTab === "inventory" && <InventoryView />}
-            {activeTab === "expenses" && (
-<ExpensesView />
-            )}
+            {activeTab === "expenses" && <ExpensesView />}
             {activeTab === "debts" && <DebtsView />}
           </Suspense>
         </main>

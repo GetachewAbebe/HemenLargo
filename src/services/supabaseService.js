@@ -20,18 +20,56 @@ const requireClient = () => {
   return supabase;
 };
 
+const PAGE_SIZE = 500;
+// Pages downloaded at the same time once the row count is known. A shop with a year of
+// sales has tens of pages; fetching them one by one made start-up slow on mobile data.
+const PARALLEL_PAGES = 4;
+
 const fetchAll = async (table, configureQuery = (query) => query) => {
   const client = requireClient();
-  const pageSize = 500;
-  const rows = [];
-
-  for (let from = 0; ; from += pageSize) {
-    let query = configureQuery(client.from(table).select("*"));
-    const { data, error, status } = await query.range(from, from + pageSize - 1);
+  // A unique tie-breaker keeps offset pages stable when many rows share a timestamp.
+  const page = async (from, withCount = false) => {
+    const query = configureQuery(client.from(table).select("*", withCount ? { count: "exact" } : undefined)).order("id", {
+      ascending: true,
+    });
+    const { data, error, status, count } = await query.range(from, from + PAGE_SIZE - 1);
     if (error) throw withStatus(error, status);
-    rows.push(...(data || []));
-    if (!data || data.length < pageSize) return rows;
+    return { data: data || [], count };
+  };
+
+  const first = await page(0, true);
+  const rows = [...first.data];
+  if (first.data.length < PAGE_SIZE) return rows;
+
+  let next = PAGE_SIZE;
+  if (typeof first.count === "number") {
+    const starts = [];
+    for (let from = PAGE_SIZE; from < first.count; from += PAGE_SIZE) starts.push(from);
+    for (let i = 0; i < starts.length; i += PARALLEL_PAGES) {
+      const results = await Promise.all(starts.slice(i, i + PARALLEL_PAGES).map((from) => page(from)));
+      for (const result of results) rows.push(...result.data);
+    }
+    next = starts.length ? starts[starts.length - 1] + PAGE_SIZE : PAGE_SIZE;
+    // Rows added while paging push the tail further; keep going until a short page.
+    if (rows.length < next) return dedupeById(rows);
   }
+
+  for (let from = next; ; from += PAGE_SIZE) {
+    const { data } = await page(from);
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) return dedupeById(rows);
+  }
+};
+
+// Offset paging can return a row twice if rows are inserted mid-download.
+const dedupeById = (rows) => {
+  const seen = new Set();
+  return rows.filter((row) => {
+    if (row?.id == null) return true;
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
 };
 
 export const normalizeProductFromSupabase = (p) => {
@@ -154,7 +192,7 @@ export const normalizeDebtFromSupabase = (debt, payments = []) => {
 };
 
 export const fetchSupabaseProducts = async () =>
-  (await fetchAll("products", (query) => query.order("id", { ascending: true })))
+  (await fetchAll("products"))
     .map(normalizeProductFromSupabase)
     .filter(Boolean);
 
@@ -430,25 +468,32 @@ export const runCloudOperation = async (operation) => {
   }
 };
 
-// Coalesces bursts of change events (one sale touches sales, products and debts)
-// into a single refetch per table.
-const debounce = (fn, waitMs) => {
+// Coalesces bursts of change events (one sale touches sales, products and debts) into one
+// call per table. The handler receives every event payload from the burst.
+const batchEvents = (fn, waitMs) => {
   let timer = null;
-  const debounced = () => {
+  let payloads = [];
+  const batched = (payload) => {
+    payloads.push(payload);
     clearTimeout(timer);
     timer = setTimeout(() => {
+      const burst = payloads;
       timer = null;
-      fn();
+      payloads = [];
+      fn(burst);
     }, waitMs);
   };
-  debounced.cancel = () => clearTimeout(timer);
-  return debounced;
+  batched.cancel = () => {
+    clearTimeout(timer);
+    payloads = [];
+  };
+  return batched;
 };
 
 export const subscribeToRealtimeChanges = (...handlers) => {
   if (!supabase) return () => {};
   const [onProductsChange, onSalesChange, onExpensesChange, onDebtsChange, onConfigChange] = handlers.map((handler) =>
-    debounce(handler, 600)
+    batchEvents(handler, 600)
   );
   const channel = supabase
     .channel("supabase-realtime-changes")

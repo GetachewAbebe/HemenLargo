@@ -26,6 +26,8 @@ import {
   fetchSupabaseExpenses,
   fetchSupabaseDebts,
   fetchSupabaseConfig,
+  normalizeSaleFromSupabase,
+  normalizeExpenseFromSupabase,
   fetchShopRole,
   addInitialProductsInSupabase,
   runCloudOperation,
@@ -40,6 +42,7 @@ import {
   requeueFailedCloudOperation,
 } from "../services/syncQueue";
 import { createRecordId } from "../utils/ids";
+import { mergeRealtimeRows, sortNewestFirst } from "../services/realtimeMerge";
 
 const STATE_KEYS = {
   config: "SHOP_CONFIG",
@@ -340,10 +343,26 @@ export function AppProvider({ children }) {
       }
     };
 
+    // Sales and expenses arrive as row events and are merged in place; refetching the
+    // whole history on every sale from another device gets slower as the shop grows.
+    const mergeOrRefresh = (name, fetchData, options) => (payloads) => {
+      if (getPendingCloudOperationCount(activeShopId) > 0) return;
+      const merged = mergeRealtimeRows(latest.current[name], payloads, { shopId: activeShopId, ...options });
+      if (merged === null) {
+        void refresh(fetchData, name);
+        return;
+      }
+      if (merged !== latest.current[name]) commit({ [name]: options.sort ? options.sort(merged) : merged });
+    };
+
     const unsubscribe = subscribeToRealtimeChanges(
       () => refresh(fetchSupabaseProducts, "products"),
-      () => refresh(fetchSupabaseSales, "sales"),
-      () => refresh(fetchSupabaseExpenses, "expenses"),
+      mergeOrRefresh("sales", fetchSupabaseSales, {
+        normalize: normalizeSaleFromSupabase,
+        isRemoved: (row) => row.status === "Voided",
+        sort: sortNewestFirst,
+      }),
+      mergeOrRefresh("expenses", fetchSupabaseExpenses, { normalize: normalizeExpenseFromSupabase }),
       () => refresh(fetchSupabaseDebts, "debts"),
       () => refresh(fetchSupabaseConfig, "config")
     );

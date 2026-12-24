@@ -23,6 +23,19 @@
   overflow-y: auto;
 }
 
+.acct-version {
+  margin: auto 0 0;
+  padding: 14px 12px 4px;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.acct-version span {
+  display: block;
+  font-weight: 400;
+}
+
 .acct-nav-item {
   display: flex;
   align-items: center;
@@ -352,6 +365,10 @@
 
   .acct-nav-item {
     flex-shrink: 0;
+  }
+
+  .acct-version {
+    display: none;
   }
 
   .acct-pane {

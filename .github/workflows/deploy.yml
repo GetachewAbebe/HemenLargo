@@ -96,6 +96,7 @@ jobs:
           test -s dist/index.html
           test -s dist/asset-manifest.json
           test -s dist/sw.js
+          ! grep -q __SUKIE_BUILD_ID__ dist/sw.js
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

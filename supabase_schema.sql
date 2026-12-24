@@ -273,6 +273,14 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 CREATE INDEX IF NOT EXISTS audit_log_shop_created_idx ON audit_log (shop_id, created_at DESC);
 
+-- The app loads each shop's history newest first; these keep that fast as data grows.
+-- Primary keys already start with shop_id, so plain shop filtering is covered.
+CREATE INDEX IF NOT EXISTS sales_shop_created_idx ON sales (shop_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS expenses_shop_created_idx ON expenses (shop_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS debts_shop_created_idx ON debts (shop_id, created_at DESC);
+-- Used by the debt_payments -> debts foreign key (cascade on debt delete) and payment lookups.
+CREATE INDEX IF NOT EXISTS debt_payments_shop_debt_idx ON debt_payments (shop_id, debt_id);
+
 CREATE OR REPLACE FUNCTION write_audit_log(p_shop_id UUID, p_action TEXT, p_table TEXT, p_record_id TEXT, p_details JSONB)
 RETURNS VOID
 LANGUAGE SQL

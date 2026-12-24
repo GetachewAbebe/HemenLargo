@@ -40,6 +40,14 @@ Newly registered users automatically receive a new shop. Existing user accounts 
 
 `supabase_schema.sql` is safe to re-run; it is the migration. **Run it in the SQL Editor before deploying an app version that depends on it.** The current app calls `upsert_product`, `restock_product` and `create_manual_debt`; until the schema has been re-run, product edits, restocks and manual debts will appear under **Settings → Sync issues**.
 
+### Releasing an update
+
+1. If `supabase_schema.sql` changed, re-run it in the SQL Editor first (it is safe to re-run). The current version adds indexes that keep loading fast as sales history grows.
+2. Bump `version` in `package.json`; it is shown at the bottom of the account dialog, so you can tell which version a device is running.
+3. Push to `main`. The deploy workflow lints, tests, builds and publishes to GitHub Pages.
+
+Each build stamps the service worker with a new ID, so open devices download the new version in the background (they check hourly and whenever the app is brought back into view) and show an **Update ready** prompt. The page is never reloaded automatically, so a sale in progress is not lost.
+
 ### Roles: owner and cashier
 
 Each user belongs to one shop with the role `owner` or `cashier` (`shop_members.role`).

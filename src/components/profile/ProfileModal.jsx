@@ -176,6 +176,10 @@ export default function ProfileModal({
               {s.count ? <span className="acct-nav-count">{s.count}</span> : null}
             </button>
           ))}
+          <p className="acct-version">
+            Sukie v{__APP_VERSION__}
+            <span>Built {__APP_BUILD_DATE__}</span>
+          </p>
         </nav>
 
         <div className="acct-pane" key={section}>
