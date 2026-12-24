@@ -79,7 +79,7 @@ FROM audit_log ORDER BY created_at DESC LIMIT 50;
 
 ### How stock stays consistent across devices
 
-Stock is only changed on the server by relative amounts: sales subtract, voids and restocks add, and a correction (**Inventory → Edit → Liters in tank now**) sends the difference. Editing a product's name or price never sends a stock number for an existing product, so a device with out-of-date stock cannot overwrite sales or restocks made on another device.
+Stock is only changed on the server by relative amounts: sales subtract, voids and restocks add, editing or deleting a refill (**Inventory → Refill history**) moves the tank by the difference, and a correction (**Inventory → Edit → Liters in tank now**) sends the difference. Editing a product's name or price never sends a stock number for an existing product, so a device with out-of-date stock cannot overwrite sales or restocks made on another device.
 
 ### Password reset
 

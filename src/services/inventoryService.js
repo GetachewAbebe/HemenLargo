@@ -55,3 +55,31 @@ export const restockProductStock = (products, productId, litersToAdd, batchCost)
     return p;
   });
 };
+
+const NOT_ENOUGH = "There aren't enough liters left in the tank for this change.";
+
+const changeRefill = (products, restocks, restockId, applyTo) => {
+  const refill = restocks.find((r) => r.id === restockId);
+  if (!refill) return { error: "This refill no longer exists." };
+  const product = products.find((p) => p.id === refill.productId);
+  if (!product) return { error: "This product no longer exists." };
+  const updated = applyTo(refill);
+  const change = (updated ? updated.liters : 0) - refill.liters;
+  const stockLiters = Number(((Number(product.stockLiters) || 0) + change).toFixed(2));
+  if (change < 0 && stockLiters < 0) return { error: NOT_ENOUGH };
+  return {
+    stockLiters,
+    products: products.map((p) => (p.id === product.id ? { ...p, stockLiters } : p)),
+    restocks: updated ? restocks.map((r) => (r.id === restockId ? updated : r)) : restocks.filter((r) => r.id !== restockId),
+  };
+};
+
+// Correcting a refill moves the tank by the difference. Returns { products, restocks, stockLiters } or { error }.
+export const editRefill = (products, restocks, restockId, { liters, date }) => {
+  const amount = Number(liters);
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Type the liters that were added." };
+  return changeRefill(products, restocks, restockId, (refill) => ({ ...refill, liters: amount, date: date || refill.date }));
+};
+
+// Deleting a refill takes its liters back out of the tank.
+export const deleteRefill = (products, restocks, restockId) => changeRefill(products, restocks, restockId, () => null);

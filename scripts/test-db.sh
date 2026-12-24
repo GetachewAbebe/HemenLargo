@@ -11,7 +11,7 @@ export PGPASSWORD=test
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-docker run -d --name "$NAME" -e POSTGRES_PASSWORD=test -p "$PORT:5432" postgres:16-alpine >/dev/null
+docker run -d --name "$NAME" --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=test -p "$PORT:5432" postgres:16-alpine >/dev/null
 for _ in $(seq 1 60); do
   psql -h localhost -p "$PORT" -U postgres -c 'select 1' >/dev/null 2>&1 && break
   sleep 1

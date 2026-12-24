@@ -82,6 +82,8 @@ SELECT pg_temp.expect_error($$SELECT clear_shop_sales()$$, 'Only the shop owner 
 SELECT pg_temp.expect_error($$SELECT upsert_product('{"id":"p1","name":"X","price_per_liter":1}')$$, 'Only the shop owner can change products');
 SELECT pg_temp.expect_error($$SELECT restock_product('r2','p1',5)$$, 'Only the shop owner can restock products');
 SELECT pg_temp.expect_error($$SELECT correct_product_stock('c4','p1',5)$$, 'Only the shop owner can correct stock');
+SELECT pg_temp.expect_error($$SELECT update_restock('r1',5,NULL)$$, 'Only the shop owner can edit refills');
+SELECT pg_temp.expect_error($$SELECT delete_restock('r1')$$, 'Only the shop owner can delete refills');
 SELECT pg_temp.expect_error($$SELECT update_sale('{"id":"REC-1","total":1,"items":[{"productId":"p1","liters":1}]}')$$,
   'Only the shop owner can edit sales');
 DELETE FROM products;
@@ -119,11 +121,38 @@ SELECT pg_temp.expect((SELECT count(*) = 1 FROM audit_log WHERE action = 'void_s
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM audit_log WHERE action = 'delete' AND table_name = 'expenses'), 'delete keeps a copy in the audit log');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM audit_log WHERE action = 'restock'), 'restock is audited');
 
+-- Refill history: r1 is listed; edits and deletes move the tank once, never below zero.
+SELECT pg_temp.expect((SELECT count(*) = 1 AND bool_and(id = 'r1' AND liters = 10 AND product_name IS NOT NULL) FROM restocks), 'refill is listed once');
+SELECT update_restock('r1', 4, '2026-01-02T10:00:00Z');
+SELECT update_restock('r1', 4, '2026-01-02T10:00:00Z');
+SELECT pg_temp.expect((SELECT stock_liters = 53 FROM products WHERE id = 'p1')
+  AND (SELECT liters = 4 AND date = '2026-01-02T10:00:00Z' FROM restocks WHERE id = 'r1'), 'refill edit moves the tank by the difference, once');
+SELECT pg_temp.expect_error($$SELECT update_restock('r1', 0, NULL)$$, 'greater than zero');
+SELECT pg_temp.expect_error($$SELECT update_restock('nope', 5, NULL)$$, 'Refill not found');
+SELECT restock_product('r9', 'p1', 40, NULL, '2026-01-03T10:00:00Z');
+SELECT correct_product_stock('c9', 'p1', -88);
+SELECT pg_temp.expect_error($$SELECT delete_restock('r9')$$, 'Not enough liters left');
+SELECT pg_temp.expect_error($$SELECT update_restock('r9', 1, NULL)$$, 'Not enough liters left');
+SELECT pg_temp.expect((SELECT stock_liters = 5 FROM products WHERE id = 'p1')
+  AND (SELECT liters = 40 AND date = '2026-01-03T10:00:00Z' FROM restocks WHERE id = 'r9'), 'a refused refill change leaves everything as it was');
+SELECT correct_product_stock('c10', 'p1', 88);
+SELECT delete_restock('r9');
+SELECT delete_restock('r9');
+SELECT restock_product('r9', 'p1', 40);
+SELECT pg_temp.expect((SELECT stock_liters = 53 FROM products WHERE id = 'p1')
+  AND NOT EXISTS (SELECT 1 FROM restocks WHERE id = 'r9'), 'deleting a refill takes its liters out once and a late retry does not bring it back');
+UPDATE restocks SET liters = 1;
+DELETE FROM restocks;
+SELECT pg_temp.expect((SELECT liters = 4 FROM restocks WHERE id = 'r1'), 'refills cannot be changed directly, only through the functions');
+SELECT update_restock('r1', 10, NULL);
+
 -- Another shop sees nothing and cannot act on this shop's data.
 SELECT set_config('request.uid', 'bbbbbbbb-0000-0000-0000-000000000003', false);
 SELECT ensure_user_shop('Other Shop');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM products) AND (SELECT count(*) = 0 FROM sales)
-  AND (SELECT count(*) = 0 FROM debts) AND (SELECT count(*) = 0 FROM audit_log), 'other shop sees no rows');
+  AND (SELECT count(*) = 0 FROM debts) AND (SELECT count(*) = 0 FROM audit_log)
+  AND (SELECT count(*) = 0 FROM restocks), 'other shop sees no rows');
+SELECT pg_temp.expect_error($$SELECT delete_restock('r1')$$, 'Refill not found');
 SELECT pg_temp.expect_error($$SELECT void_sale('REC-2')$$, 'Sale not found');
 SELECT pg_temp.expect_error($$SELECT restock_product('r3','p1',5)$$, 'was not found');
 

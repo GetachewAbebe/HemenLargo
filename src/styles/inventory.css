@@ -185,18 +185,6 @@
   flex: 1;
 }
 
-.inv-card-delete:hover {
-  color: var(--accent-rose);
-  background: var(--rose-tint);
-}
-
-.edit-price-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-}
-
 /* ---------- Premium theme ---------- */
 
 .inv-card {
@@ -344,5 +332,64 @@
 @container (max-width: 380px) {
   .inv-day:nth-child(even) small {
     visibility: hidden;
+  }
+}
+
+/* ---------- Refill history ---------- */
+
+.rf-head {
+  padding: 16px 18px 14px;
+}
+
+.rf-head h3 {
+  font-size: 1.05rem;
+}
+
+.rf-head p {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.rf-table thead th {
+  border-top: 1px solid var(--border-light);
+}
+
+/* Four short columns fit a phone without scrolling sideways. */
+.rf-table {
+  min-width: 0;
+}
+
+.rf-table .sh-actions {
+  width: 1%;
+}
+
+@media (max-width: 720px) {
+  .rf-table :is(td, th) {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .rf-table :is(td, th):first-child {
+    padding-left: 12px;
+  }
+
+  .rf-table {
+    font-size: 0.8rem;
+  }
+
+  .rf-table .sh-actions .ui-btn {
+    width: 30px;
+    padding: 0;
+  }
+}
+
+/* The title stays on the left when the list is empty. */
+.sh-table-card.rf-card:has(> .sh-empty) {
+  display: block;
+}
+
+@media (max-width: 370px) {
+  .rf-table .sh-time {
+    white-space: normal;
   }
 }

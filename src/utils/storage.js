@@ -13,6 +13,7 @@ const STORAGE_KEYS = {
   SALES: "sukie_sales_v2",
   EXPENSES: "sukie_expenses_v2",
   DEBTS: "sukie_debts_v2",
+  RESTOCKS: "sukie_restocks_v1",
 };
 
 const getStorageKey = (key, shopId) => {
@@ -27,6 +28,7 @@ export const loadStoredData = (shopId = null) => {
     const rawSales = localStorage.getItem(getStorageKey("SALES", shopId));
     const rawExpenses = localStorage.getItem(getStorageKey("EXPENSES", shopId));
     const rawDebts = localStorage.getItem(getStorageKey("DEBTS", shopId));
+    const rawRestocks = localStorage.getItem(getStorageKey("RESTOCKS", shopId));
 
     let config = rawConfig ? JSON.parse(rawConfig) : null;
     let products = rawProducts ? JSON.parse(rawProducts) : null;
@@ -64,7 +66,10 @@ export const loadStoredData = (shopId = null) => {
     if (!Array.isArray(expenses)) expenses = shopId ? [] : INITIAL_EXPENSES;
     if (!Array.isArray(debts)) debts = shopId ? [] : INITIAL_DEBTS;
 
-    return { config, products, sales, expenses, debts };
+    // null: the refill history hasn't been loaded from the cloud on this device yet.
+    const restocks = rawRestocks ? JSON.parse(rawRestocks) : null;
+
+    return { config, products, sales, expenses, debts, restocks: Array.isArray(restocks) ? restocks : null };
   } catch (error) {
     console.error("Critical error reading localStorage, falling back to safe starter defaults:", error);
     return {
@@ -73,6 +78,7 @@ export const loadStoredData = (shopId = null) => {
       sales: shopId ? [] : INITIAL_SALES,
       expenses: shopId ? [] : INITIAL_EXPENSES,
       debts: shopId ? [] : INITIAL_DEBTS,
+      restocks: null,
     };
   }
 };

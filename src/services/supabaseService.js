@@ -206,6 +206,28 @@ export const fetchSupabaseExpenses = async () =>
     .map(normalizeExpenseFromSupabase)
     .filter(Boolean);
 
+export const normalizeRestockFromSupabase = (row) => ({
+  id: row.id,
+  productId: row.product_id,
+  productName: row.product_name || "",
+  liters: Number(row.liters) || 0,
+  date: row.date,
+});
+
+// True until supabase/patches/refill_history.sql has been run on the project.
+const isMissingInDatabase = (error) => ["PGRST202", "PGRST205", "42P01", "42883"].includes(error?.code);
+
+// null when the database doesn't have the refill history yet; everything else keeps working.
+export const fetchSupabaseRestocks = async () => {
+  try {
+    const rows = await fetchAll("restocks", (query) => query.order("date", { ascending: false }));
+    return rows.map(normalizeRestockFromSupabase);
+  } catch (error) {
+    if (isMissingInDatabase(error)) return null;
+    throw error;
+  }
+};
+
 export const fetchSupabaseDebts = async () => {
   const [debts, payments] = await Promise.all([
     fetchAll("debts", (query) => query.order("created_at", { ascending: false })),
@@ -316,13 +338,31 @@ export const upsertProductInSupabase = async (product) => {
   if (error) throw withStatus(error, status);
 };
 
-export const restockProductInSupabase = async ({ restockId, productId, liters, costPerLiter }) => {
-  const { error, status } = await requireClient().rpc("restock_product", {
+export const restockProductInSupabase = async ({ restockId, productId, liters, costPerLiter, date }) => {
+  const client = requireClient();
+  const params = {
     p_restock_id: restockId,
     p_product_id: productId,
     p_liters: Number(liters),
     p_cost_per_liter: costPerLiter == null ? null : Number(costPerLiter),
+  };
+  let { error, status } = await client.rpc("restock_product", date ? { ...params, p_date: date } : params);
+  // Databases without the refill history patch don't know p_date.
+  if (date && isMissingInDatabase(error)) ({ error, status } = await client.rpc("restock_product", params));
+  if (error) throw withStatus(error, status);
+};
+
+export const updateRestockInSupabase = async ({ restockId, liters, date }) => {
+  const { error, status } = await requireClient().rpc("update_restock", {
+    p_restock_id: restockId,
+    p_liters: Number(liters),
+    p_date: date,
   });
+  if (error) throw withStatus(error, status);
+};
+
+export const deleteRestockInSupabase = async ({ restockId }) => {
+  const { error, status } = await requireClient().rpc("delete_restock", { p_restock_id: restockId });
   if (error) throw withStatus(error, status);
 };
 
@@ -476,6 +516,10 @@ export const runCloudOperation = async (operation) => {
       return upsertProductInSupabase(operation.payload);
     case "product_restock":
       return restockProductInSupabase(operation.payload);
+    case "restock_update":
+      return updateRestockInSupabase(operation.payload);
+    case "restock_delete":
+      return deleteRestockInSupabase(operation.payload);
     case "stock_correction":
       return correctStockInSupabase(operation.payload);
     case "product_delete":

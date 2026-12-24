@@ -20,13 +20,14 @@ import {
   applyDebtRepayment,
   applySaleEditToStock,
 } from "../services/saleService";
-import { correctProductStock, restockProductStock } from "../services/inventoryService";
+import { correctProductStock, deleteRefill, editRefill, restockProductStock } from "../services/inventoryService";
 import {
   fetchSupabaseProducts,
   fetchSupabaseSales,
   fetchSupabaseExpenses,
   fetchSupabaseDebts,
   fetchSupabaseConfig,
+  fetchSupabaseRestocks,
   normalizeSaleFromSupabase,
   normalizeExpenseFromSupabase,
   fetchShopRole,
@@ -53,6 +54,7 @@ const STATE_KEYS = {
   sales: "SALES",
   expenses: "EXPENSES",
   debts: "DEBTS",
+  restocks: "RESTOCKS",
 };
 
 const ROLE_CACHE_PREFIX = "sukie_shop_role_v1";
@@ -84,6 +86,7 @@ export function AppProvider({ children }) {
   const [sales, setSales] = useState(INITIAL_SALES);
   const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
   const [debts, setDebts] = useState(INITIAL_DEBTS);
+  const [restocks, setRestocks] = useState(null); // null until the refill history is available
   const [cloudStatus, setCloudStatus] = useState("connecting"); // connected | connecting | pending | error | local
   const [activeShopId, setActiveShopId] = useState(null);
   const [role, setRole] = useState(null); // 'owner' | 'cashier' | null (unknown)
@@ -96,9 +99,9 @@ export function AppProvider({ children }) {
 
   // Latest data, readable synchronously by handlers. Updated immediately on every
   // local change so two quick actions never compute from the same stale snapshot.
-  const latest = useRef({ config, products, sales, expenses, debts, activeShopId });
+  const latest = useRef({ config, products, sales, expenses, debts, restocks, activeShopId });
   useEffect(() => {
-    latest.current = { config, products, sales, expenses, debts, activeShopId };
+    latest.current = { config, products, sales, expenses, debts, restocks, activeShopId };
   });
 
   const setters = useMemo(
@@ -108,6 +111,7 @@ export function AppProvider({ children }) {
       sales: setSales,
       expenses: setExpenses,
       debts: setDebts,
+      restocks: setRestocks,
     }),
     [],
   );
@@ -171,6 +175,7 @@ export function AppProvider({ children }) {
     setSales(stored.sales);
     setExpenses(stored.expenses);
     setDebts(stored.debts || []);
+    setRestocks(stored.restocks);
     setActiveShopId(shopId);
     setRole(readCachedRole(shopId));
     setSyncIssues(getFailedCloudOperations(shopId));
@@ -184,6 +189,7 @@ export function AppProvider({ children }) {
       sales: INITIAL_SALES,
       expenses: INITIAL_EXPENSES,
       debts: INITIAL_DEBTS,
+      restocks: null,
       activeShopId: null,
     };
     setActiveShopId(null);
@@ -192,6 +198,7 @@ export function AppProvider({ children }) {
     setSales(INITIAL_SALES);
     setExpenses(INITIAL_EXPENSES);
     setDebts(INITIAL_DEBTS || []);
+    setRestocks(null);
     setRole(null);
     setSyncIssues([]);
     setCloudStatus("local");
@@ -318,13 +325,14 @@ export function AppProvider({ children }) {
 
         // Never replace this shop's data with the empty lists an anonymous request returns.
         await requireSession();
-        const [cloudProds, cloudSales, cloudExpenses, cloudDebts, cloudConfig, cloudRole] = await Promise.all([
+        const [cloudProds, cloudSales, cloudExpenses, cloudDebts, cloudConfig, cloudRole, cloudRestocks] = await Promise.all([
           fetchSupabaseProducts(),
           fetchSupabaseSales(),
           fetchSupabaseExpenses(),
           fetchSupabaseDebts(),
           fetchSupabaseConfig(),
           fetchShopRole(),
+          fetchSupabaseRestocks(),
         ]);
 
         if (!isMounted) return;
@@ -351,6 +359,7 @@ export function AppProvider({ children }) {
           sales: cloudSales,
           expenses: cloudExpenses,
           debts: cloudDebts,
+          restocks: cloudRestocks,
         });
         if (cloudConfig) commit({ config: { ...INITIAL_SHOP_CONFIG, ...latest.current.config, ...cloudConfig } });
         refreshSyncState(activeShopId);
@@ -402,7 +411,11 @@ export function AppProvider({ children }) {
     };
 
     const unsubscribe = subscribeToRealtimeChanges(
-      () => refresh(fetchSupabaseProducts, "products"),
+      () => {
+        void refresh(fetchSupabaseProducts, "products");
+        // Every refill, edited refill or deleted refill also touches its product.
+        void refresh(fetchSupabaseRestocks, "restocks");
+      },
       mergeOrRefresh("sales", fetchSupabaseSales, {
         normalize: normalizeSaleFromSupabase,
         isRemoved: (row) => row.status === "Voided",
@@ -529,16 +542,56 @@ export function AppProvider({ children }) {
       if (liters <= 0) return;
       const costPerLiter = batchCost ? parseFloat(batchCost) : null;
 
-      commit({ products: restockProductStock(latest.current.products, productId, liters, batchCost) });
+      const refill = { id: createRecordId("restock"), productId, liters, date: new Date().toISOString() };
+      const { products, restocks } = latest.current;
+      commit({ products: restockProductStock(products, productId, liters, batchCost) });
+      if (restocks) commit({ restocks: [refill, ...restocks] });
       // Sent as a delta so restocks and sales from other devices are never overwritten.
       void submitCloudOperation("product_restock", {
-        restockId: createRecordId("restock"),
+        restockId: refill.id,
+        date: refill.date,
         productId,
         liters,
         costPerLiter: Number.isFinite(costPerLiter) ? costPerLiter : null,
       });
 
       showToast(`Added ${liters}L to tank stock!`);
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
+
+  const handleUpdateRefill = useCallback(
+    (restockId, changes) => {
+      if (!requireOwner("edit refills")) return false;
+      const { products, restocks } = latest.current;
+      const result = editRefill(products, restocks || [], restockId, changes);
+      if (result.error) {
+        showToast(result.error, "warning");
+        return false;
+      }
+      commit({ products: result.products, restocks: result.restocks });
+      const { liters, date } = result.restocks.find((r) => r.id === restockId);
+      const message = `Refill corrected. The tank now has ${result.stockLiters} L.`;
+      showToast(message);
+      void submitCloudOperation("restock_update", { restockId, liters, date }, message);
+      return true;
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
+
+  const handleDeleteRefill = useCallback(
+    (restockId) => {
+      if (!requireOwner("delete refills")) return;
+      const { products, restocks } = latest.current;
+      const result = deleteRefill(products, restocks || [], restockId);
+      if (result.error) {
+        showToast(result.error, "warning");
+        return;
+      }
+      commit({ products: result.products, restocks: result.restocks });
+      const message = `Refill deleted. The tank now has ${result.stockLiters} L.`;
+      showToast(message);
+      void submitCloudOperation("restock_delete", { restockId }, message);
     },
     [commit, requireOwner, submitCloudOperation, showToast],
   );
@@ -581,16 +634,6 @@ export function AppProvider({ children }) {
       void submitCloudOperation("product_upsert", updatedProd);
       if (!silent) showToast(`Updated product details for "${amharicName(updatedProd)}"`);
       return true;
-    },
-    [commit, requireOwner, submitCloudOperation, showToast],
-  );
-
-  const handleDeleteProduct = useCallback(
-    (productId) => {
-      if (!requireOwner("delete products")) return;
-      commit({ products: latest.current.products.filter((p) => p.id !== productId) });
-      void submitCloudOperation("product_delete", { productId });
-      showToast("Product deleted from catalog.");
     },
     [commit, requireOwner, submitCloudOperation, showToast],
   );
@@ -731,6 +774,7 @@ export function AppProvider({ children }) {
       },
       { persist: false },
     );
+    if (latest.current.restocks) commit({ restocks: [] });
     showToast("Starter data restored on this device only. Cloud records were not changed.", "warning");
   }, [commit, requireOwner, showToast]);
 
@@ -796,6 +840,7 @@ export function AppProvider({ children }) {
       sales,
       expenses,
       debts,
+      restocks,
       toast,
       showToast,
       currency,
@@ -820,10 +865,11 @@ export function AppProvider({ children }) {
       handleVoidSale,
       handleUpdateSale,
       handleRestockLiters,
+      handleUpdateRefill,
+      handleDeleteRefill,
       handleCorrectStock,
       handleAddProduct,
       handleUpdateProduct,
-      handleDeleteProduct,
       handleAddExpense,
       handleDeleteExpense,
       handleUpdateExpense,
@@ -842,6 +888,7 @@ export function AppProvider({ children }) {
       sales,
       expenses,
       debts,
+      restocks,
       toast,
       showToast,
       currency,
@@ -864,10 +911,11 @@ export function AppProvider({ children }) {
       handleVoidSale,
       handleUpdateSale,
       handleRestockLiters,
+      handleUpdateRefill,
+      handleDeleteRefill,
       handleCorrectStock,
       handleAddProduct,
       handleUpdateProduct,
-      handleDeleteProduct,
       handleAddExpense,
       handleDeleteExpense,
       handleUpdateExpense,

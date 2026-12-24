@@ -6,11 +6,13 @@ import ProductCard from "./inventory/ProductCard";
 import RestockModal from "./inventory/RestockModal";
 import AddProductModal from "./inventory/AddProductModal";
 import EditProductModal from "./inventory/EditProductModal";
+import EditRefillModal from "./inventory/EditRefillModal";
+import RefillHistory from "./inventory/RefillHistory";
 import { useNow } from "../hooks/useNow";
 import { dailyLiters } from "../services/dashboardStats";
 import { calculateInventoryMetrics } from "../services/inventoryService";
 import { createRecordId } from "../utils/ids";
-import { BEREKINA, LARGO, amharicCategory, amharicName, missingProductNames, productSearchText } from "../utils/productName";
+import { BEREKINA, LARGO, amharicCategory, missingProductNames, productSearchText } from "../utils/productName";
 
 export default function InventoryView(props) {
   const context = useApp();
@@ -18,7 +20,6 @@ export default function InventoryView(props) {
   const currency = props.currency ?? context.currency;
   const onUpdateProduct = props.onUpdateProduct ?? context.handleUpdateProduct;
   const onAddProduct = props.onAddProduct ?? context.handleAddProduct;
-  const onDeleteProduct = props.onDeleteProduct ?? context.handleDeleteProduct;
   const onRestockLiters = props.onRestockLiters ?? context.handleRestockLiters;
   const onCorrectStock = props.onCorrectStock ?? context.handleCorrectStock;
 
@@ -56,6 +57,8 @@ export default function InventoryView(props) {
 
   // Edit Product Form State
   const [editForm, setEditForm] = useState(null);
+  const [editingRefill, setEditingRefill] = useState(null);
+  const refillProduct = editingRefill && products.find((p) => p.id === editingRefill.productId);
 
   // Metrics using inventoryService
   const {
@@ -109,26 +112,20 @@ export default function InventoryView(props) {
   // Open Edit
   const handleOpenEdit = (product) => {
     setSelectedProduct(product);
-    setEditForm({ ...product, name: amharicName(product), category: amharicCategory(product.category), measuredLiters: String(product.stockLiters) });
+    setEditForm({ measuredLiters: String(product.stockLiters), minStockAlert: String(product.minStockAlert || 40) });
     setIsEditModalOpen(true);
   };
 
   // Save Edit
   const handleSaveEdit = (e) => {
     e.preventDefault();
-    if (!editForm) return;
-    const name = amharicName({ name: editForm.name });
-    const current = products.find((p) => p.id === editForm.id);
-    if (!current) return;
-    if (products.some((p) => p.id !== current.id && amharicName(p) === name) && name !== amharicName(current)) {
-      window.alert(`You already have ${name}.`);
-      return;
-    }
-    const { measuredLiters, ...details } = editForm;
-    onUpdateProduct({ ...details, name, localName: name, stockLiters: current.stockLiters, soldLiters: current.soldLiters });
+    const current = products.find((p) => p.id === selectedProduct?.id);
+    if (!editForm || !current) return;
+    const minStockAlert = Number(editForm.minStockAlert);
+    if (minStockAlert > 0 && minStockAlert !== Number(current.minStockAlert)) onUpdateProduct({ ...current, minStockAlert });
     // Only when the owner typed a new amount; sales made while the form was open are kept.
-    if (measuredLiters !== "" && Number(measuredLiters) !== Number(selectedProduct.stockLiters)) {
-      onCorrectStock(current.id, Number(measuredLiters));
+    if (editForm.measuredLiters !== "" && Number(editForm.measuredLiters) !== Number(selectedProduct.stockLiters)) {
+      onCorrectStock(current.id, Number(editForm.measuredLiters));
     }
     setIsEditModalOpen(false);
   };
@@ -164,12 +161,6 @@ export default function InventoryView(props) {
       stockLiters: "",
       minStockAlert: 40,
     });
-  };
-
-  const handleDelete = (product) => {
-    if (window.confirm(`Delete "${amharicName(product)}"? Its sales history is kept.`)) {
-      onDeleteProduct(product.id);
-    }
   };
 
   const money = (value) =>
@@ -283,10 +274,27 @@ export default function InventoryView(props) {
               currency={currency}
               onRefill={handleOpenRestock}
               onEdit={handleOpenEdit}
-              onDelete={handleDelete}
             />
           ))}
         </div>
+      )}
+
+      <RefillHistory
+        refills={context.restocks}
+        products={products}
+        isConnected={context.cloudStatus === "connected"}
+        onEdit={context.isOwner ? setEditingRefill : null}
+        onDelete={context.isOwner ? context.handleDeleteRefill : null}
+      />
+
+      {refillProduct && (
+        <EditRefillModal
+          key={editingRefill.id}
+          refill={editingRefill}
+          product={refillProduct}
+          onSave={context.handleUpdateRefill}
+          onClose={() => setEditingRefill(null)}
+        />
       )}
 
       {/* Restock Modal */}
@@ -315,10 +323,10 @@ export default function InventoryView(props) {
       <EditProductModal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
+        product={selectedProduct}
         editForm={editForm}
         setEditForm={setEditForm}
         onSubmit={handleSaveEdit}
-        currency={currency}
       />
     </div>
   );

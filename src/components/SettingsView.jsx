@@ -15,6 +15,8 @@ const OPERATION_LABELS = {
   stock_update: "Stock update",
   product_upsert: "Product change",
   product_restock: "Restock",
+  restock_update: "Refill edit",
+  restock_delete: "Delete refill",
   stock_correction: "Stock correction",
   product_delete: "Delete product",
   expense_upsert: "Expense",
@@ -39,6 +41,8 @@ const describeOperation = (op, currency) => {
       return amharicName(p);
     case "product_restock":
       return `${p.liters} L → ${p.productId}`;
+    case "restock_update":
+      return `${p.liters} L`;
     case "stock_correction":
       return `${p.change > 0 ? "+" : ""}${p.change} L`;
     case "expense_upsert":
@@ -161,7 +165,7 @@ function ShopSection({ config, onSaveConfig }) {
 /* ---------- Backup ---------- */
 
 function BackupSection({ config, shopId, onImportData }) {
-  const { products, sales, expenses, debts } = useApp();
+  const { products, sales, expenses, debts, restocks } = useApp();
 
   const handleFileImport = (e) => {
     const file = e.target.files[0];
@@ -199,7 +203,7 @@ function BackupSection({ config, shopId, onImportData }) {
           <button
             type="button"
             className="ui-btn ui-btn--secondary ui-btn--sm"
-            onClick={() => exportAllDataAsJSON(shopId, { config, products, sales, expenses, debts })}
+            onClick={() => exportAllDataAsJSON(shopId, { config, products, sales, expenses, debts, restocks })}
           >
             Download
           </button>

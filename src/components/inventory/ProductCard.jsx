@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Droplets, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Droplets, Pencil, Plus } from "lucide-react";
 import { tankDaysLeft } from "../../services/dashboardStats";
 import DailyLiters from "./DailyLiters";
 import { amharicName } from "../../utils/productName";
@@ -9,7 +9,7 @@ const TANK_CAPACITY_LITERS = 600;
 const fmt = (value, digits = 2) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-export default function ProductCard({ product, days, currency, onRefill, onEdit, onDelete }) {
+export default function ProductCard({ product, days, currency, onRefill, onEdit }) {
   const stock = Number(product.stockLiters) || 0;
   const price = Number(product.pricePerLiter) || 0;
   const halfPrice = Number(product.pricePerHalfLiter ?? price / 2) || 0;
@@ -102,15 +102,6 @@ export default function ProductCard({ product, days, currency, onRefill, onEdit,
         </button>
         <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => onEdit(product)}>
           <Pencil size={14} /> Edit
-        </button>
-        <button
-          type="button"
-          className="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm inv-card-delete"
-          aria-label={`Delete ${amharicName(product)}`}
-          title="Delete product"
-          onClick={() => onDelete(product)}
-        >
-          <Trash2 size={15} />
         </button>
       </footer>
     </article>
