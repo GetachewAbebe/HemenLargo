@@ -1,3 +1,4 @@
+import { SHOP_NAME } from "../constants/brand";
 import { AUTH_STORAGE_KEY, isConnectionError, requireSession, supabase } from "./supabaseClient";
 
 // A password-reset link signs the user in and fires PASSWORD_RECOVERY once, during
@@ -175,7 +176,7 @@ export const registerUser = async ({ email, password, fullName, shopName, phone 
 export const ensureUserShop = async (shopName) => {
   await requireSession();
   const { data, error, status } = await supabase.rpc("ensure_user_shop", {
-    p_shop_name: shopName || "Sukie Liquid Soap",
+    p_shop_name: shopName || SHOP_NAME,
   });
   if (error) throw Object.assign(new Error(error.message, { cause: error }), { status });
   return data;

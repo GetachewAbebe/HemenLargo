@@ -285,7 +285,7 @@ function SyncSection() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `sukie-sync-issues-${localDateKey()}.json`;
+    link.download = `hemen_largo_sync_issues_${localDateKey()}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };

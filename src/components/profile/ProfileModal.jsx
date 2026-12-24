@@ -11,6 +11,7 @@ import {
   UserRound,
   Volume2,
 } from "lucide-react";
+import { SHOP_NAME } from "../../constants/brand";
 import Modal from "../common/Modal";
 import { soundFX } from "../../utils/audio";
 import { updateActiveUserProfile } from "../../services/authService";
@@ -185,7 +186,7 @@ export default function ProfileModal({
             </button>
           ))}
           <p className="acct-version">
-            Sukie v{__APP_VERSION__}
+            {SHOP_NAME} v{__APP_VERSION__}
             <span>Built {__APP_BUILD_DATE__}</span>
           </p>
         </nav>

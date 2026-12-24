@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { History, LayoutDashboard, PackageOpen, ReceiptText, ShoppingCart } from "lucide-react";
 import { soundFX } from "../../utils/audio";
+import { SHOP_LINE, SHOP_NAME } from "../../constants/brand";
 import { useApp } from "../../context";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 
@@ -75,8 +76,8 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
             </svg>
           </span>
           <span className="sidebar-brand-text">
-            <span className="sidebar-brand-name">Sukie</span>
-            <span className="sidebar-brand-shop">{config.shopName || "Liquid soap shop"}</span>
+            <span className="sidebar-brand-name">{SHOP_NAME}</span>
+            <span className="sidebar-brand-shop">{SHOP_LINE}</span>
           </span>
         </button>
 

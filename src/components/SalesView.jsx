@@ -135,7 +135,7 @@ export default function SalesView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `sukie_sales_${localDateKey()}.csv`;
+    link.download = `hemen_largo_sales_${localDateKey()}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

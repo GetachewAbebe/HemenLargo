@@ -44,6 +44,7 @@ import {
   discardFailedCloudOperation,
   requeueFailedCloudOperation,
 } from "../services/syncQueue";
+import { currentShopName } from "../constants/brand";
 import { createRecordId } from "../utils/ids";
 import { mergeRealtimeRows, sortNewestFirst } from "../services/realtimeMerge";
 import { amharicName, missingProductNames } from "../utils/productName";
@@ -824,6 +825,7 @@ export function AppProvider({ children }) {
   const shopConfig = useMemo(
     () => ({
       ...config,
+      shopName: currentShopName(config?.shopName),
       calendarSystem: "ethiopian",
       calendarStyle: !config?.calendarStyle || config.calendarStyle === "dual" ? "amharic" : config.calendarStyle,
     }),

@@ -1,8 +1,10 @@
 // Default initial dataset for Sukie Liquid Soap Shop (Focused on Largo & Barikina)
 
+import { SHOP_LINE, SHOP_NAME } from "../constants/brand";
+
 export const INITIAL_SHOP_CONFIG = {
-  shopName: "SUKIE | ሱቄ Liquid Soap",
-  tagline: "ላርጎ እና በረኪና",
+  shopName: SHOP_NAME,
+  tagline: SHOP_LINE,
   ownerName: "Getachew",
   phone: "+251 91 100 0000",
   address: "Addis Ababa, Ethiopia",

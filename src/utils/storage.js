@@ -5,6 +5,7 @@ import {
   INITIAL_EXPENSES,
   INITIAL_DEBTS,
 } from "../data/initialData";
+import { SHOP_NAME } from "../constants/brand";
 import { localDateKey } from "../services/formatters";
 
 const STORAGE_KEYS = {
@@ -160,7 +161,7 @@ export const exportAllDataAsJSON = (shopId = null, liveData = null) => {
     const currentData = liveData || loadStoredData(typeof shopId === "string" ? shopId : getLastActiveShop());
 
     const exportPayload = {
-      appName: "Sukie Liquid Soap Management",
+      appName: SHOP_NAME,
       version: "2.5-production",
       exportedAt: new Date().toISOString(),
       data: {
@@ -172,7 +173,7 @@ export const exportAllDataAsJSON = (shopId = null, liveData = null) => {
     const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement("a");
     downloadAnchor.setAttribute("href", url);
-    downloadAnchor.setAttribute("download", `sukie_pos_backup_${localDateKey()}.json`);
+    downloadAnchor.setAttribute("download", `hemen_largo_backup_${localDateKey()}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -195,7 +196,7 @@ export const exportLegacyLocalDataAsJSON = () => {
   if (!legacyKeys.some((key) => localStorage.getItem(key) !== null)) return false;
 
   const exportPayload = {
-    appName: "Sukie Liquid Soap Management",
+    appName: SHOP_NAME,
     version: "2.5-production",
     exportedAt: new Date().toISOString(),
     data: loadStoredData(),
@@ -203,7 +204,7 @@ export const exportLegacyLocalDataAsJSON = () => {
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportPayload, null, 2));
   const downloadAnchor = document.createElement("a");
   downloadAnchor.setAttribute("href", dataStr);
-  downloadAnchor.setAttribute("download", `sukie_legacy_backup_${localDateKey()}.json`);
+  downloadAnchor.setAttribute("download", `hemen_largo_old_backup_${localDateKey()}.json`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();

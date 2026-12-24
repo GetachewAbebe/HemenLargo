@@ -4,8 +4,9 @@ import AuthBrandPanel from "./AuthBrandPanel";
 import { soundFX } from "../../utils/audio";
 import { loginUser, registerUser, requestPasswordReset } from "../../services/authService";
 import { exportLegacyLocalDataAsJSON } from "../../utils/storage";
+import { SHOP_NAME } from "../../constants/brand";
 
-export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liquid Soap", authError = "" }) {
+export default function AuthScreen({ onAuthSuccess, initialShopName = SHOP_NAME, authError = "" }) {
   const [mode, setMode] = useState("login");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
