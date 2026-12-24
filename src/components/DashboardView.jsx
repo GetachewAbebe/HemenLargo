@@ -7,6 +7,7 @@ import {
   isSameEthiopianMonth,
 } from "../utils/ethiopianDate";
 import { soundFX } from "../utils/audio";
+import { formatSignedAmount } from "../services/formatters";
 import AnalyticsView from "./AnalyticsView";
 import CashDrawerWidget from "./dashboard/CashDrawerWidget";
 import BatchProductionWidget from "./dashboard/BatchProductionWidget";
@@ -288,9 +289,9 @@ export default function DashboardView(props) {
 
               <div className="kpi-footer-sub">
                 <span>{periodSales.length} {periodSales.length === 1 ? "Sale" : "Sales"} registered</span>
-                {periodProfit > 0 && (
-                  <span className="kpi-profit-pill">
-                    +{periodProfit.toFixed(0)} {currency} profit
+                {Math.round(periodProfit) !== 0 && (
+                  <span className={`kpi-profit-pill${periodProfit < 0 ? " is-loss" : ""}`}>
+                    {formatSignedAmount(periodProfit, 0)} {currency} {periodProfit < 0 ? "loss" : "profit"}
                   </span>
                 )}
               </div>

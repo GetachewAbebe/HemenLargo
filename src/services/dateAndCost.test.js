@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localDateKey } from "./formatters";
+import { formatSignedAmount, localDateKey } from "./formatters";
 import { blendCostPerLiter, restockProductStock } from "./inventoryService";
 
 describe("localDateKey", () => {
@@ -32,5 +32,15 @@ describe("weighted-average restock cost", () => {
     expect(product).toMatchObject({ stockLiters: 60, costPerLiter: 65 });
     const [unchanged] = restockProductStock([{ id: "p1", stockLiters: 50, costPerLiter: 60 }], "p1", "10", "");
     expect(unchanged.costPerLiter).toBe(60);
+  });
+});
+
+describe("formatSignedAmount", () => {
+  it("prefixes gains with + and losses with -", () => {
+    expect(formatSignedAmount(12.5)).toBe("+12.50");
+    expect(formatSignedAmount(-30)).toBe("-30.00");
+    expect(formatSignedAmount(-0.004)).toBe("+0.00");
+    expect(formatSignedAmount(undefined)).toBe("+0.00");
+    expect(formatSignedAmount(-149.6, 0)).toBe("-150");
   });
 });

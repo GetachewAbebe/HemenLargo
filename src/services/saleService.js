@@ -52,7 +52,8 @@ export const calculateCartTotals = (cart = [], discountAmount = 0, byocDiscountA
   const numDiscount = parseFloat(discountAmount) || 0;
   const totalDiscount = byocDiscountVal + numDiscount;
   const finalTotal = Math.max(0, grossSubtotal - totalDiscount);
-  const estimatedProfit = Math.max(0, finalTotal - totalCost);
+  // Negative when a discount takes the sale below cost: a loss must not be reported as zero profit.
+  const estimatedProfit = finalTotal - totalCost;
 
   return {
     totalLiters: Number(totalLiters.toFixed(2)),

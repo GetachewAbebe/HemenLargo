@@ -217,7 +217,10 @@ export default function AnalyticsView(props) {
               </div>
               <div className="pnl-row font-semibold">
                 <span>= Gross Profit</span>
-                <span className="text-emerald">+{totalGrossProfit.toLocaleString(undefined, { minimumFractionDigits: 2 })} {currency}</span>
+                <span className={totalGrossProfit < 0 ? "profit-loss" : "text-emerald"}>
+                  {totalGrossProfit < 0 ? "-" : "+"}
+                  {Math.abs(totalGrossProfit).toLocaleString(undefined, { minimumFractionDigits: 2 })} {currency}
+                </span>
               </div>
               <div className="pnl-row text-rose">
                 <span>Less: Operating Expenses (Rent, Bills)</span>

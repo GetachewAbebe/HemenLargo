@@ -8,7 +8,8 @@ import CashTenderCard from "./pos/CashTenderCard";
 import SaleDateSelector from "./pos/SaleDateSelector";
 import { createRecordId } from "../utils/ids";
 import { getProductSalePrice } from "../services/productPricing";
-import { localDateKey } from "../services/formatters";
+import { localDateKey, formatSignedAmount } from "../services/formatters";
+import { calculateCartTotals } from "../services/saleService";
 
 function generateReceiptId() {
   const d = new Date();
@@ -176,11 +177,14 @@ export default function POSView(props) {
   };
 
   // Calculations
-  const subtotal = cart.reduce((acc, item) => acc + item.totalPrice, 0);
-  const totalCost = cart.reduce((acc, item) => acc + item.totalCost, 0);
-  const finalTotal = Math.max(0, subtotal - (Number(discountAmount) || 0));
-  const estimatedProfit = Math.max(0, finalTotal - totalCost);
-  const totalLiters = cart.reduce((acc, item) => acc + item.liters, 0);
+  // The own-bottle discount is already folded into discountAmount by toggleByocDiscount.
+  const {
+    grossSubtotal: subtotal,
+    finalTotal,
+    estimatedProfit,
+    totalLiters,
+  } = calculateCartTotals(cart, discountAmount);
+  const isLoss = estimatedProfit < 0;
   const tenderedVal = parseFloat(cashTendered) || 0;
   const changeDue = tenderedVal > 0 ? Math.max(0, Number((tenderedVal - finalTotal).toFixed(2))) : 0;
 
@@ -474,9 +478,11 @@ export default function POSView(props) {
                 </span>
               </div>
 
-              <div className="margin-indicator-v2">
-                <span>Gross Margin:</span>
-                <strong className="text-emerald">+{estimatedProfit.toFixed(2)} {currency}</strong>
+              <div className={`margin-indicator-v2${isLoss ? " is-loss" : ""}`}>
+                <span>{isLoss ? "Loss (below cost):" : "Gross Margin:"}</span>
+                <strong className={isLoss ? "profit-loss" : "text-emerald"}>
+                  {formatSignedAmount(estimatedProfit)} {currency}
+                </strong>
               </div>
             </div>
 

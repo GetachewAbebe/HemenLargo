@@ -1332,6 +1332,10 @@
   margin-top: 2px;
 }
 
+.margin-indicator-v2.is-loss {
+  background: #fff1f2;
+}
+
 /* Checkout Button v2 */
 .btn-checkout-v2 {
   display: flex;

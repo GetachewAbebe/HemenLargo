@@ -7,7 +7,7 @@ import {
   isSameEthiopianMonth,
   getEthiopianToday,
 } from "../utils/ethiopianDate";
-import { localDateKey } from "../services/formatters";
+import { localDateKey, formatSignedAmount } from "../services/formatters";
 import { useNow } from "../hooks/useNow";
 
 export default function SalesView({
@@ -365,8 +365,8 @@ export default function SalesView({
                         </strong>
                       </td>
                       <td>
-                        <span className="text-emerald font-semibold">
-                          +{sale.profit?.toFixed(2) || "0.00"} {currency}
+                        <span className={`${(sale.profit || 0) < 0 ? "profit-loss" : "text-emerald"} font-semibold`}>
+                          {formatSignedAmount(sale.profit)} {currency}
                         </span>
                       </td>
                       <td>

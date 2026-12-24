@@ -15,6 +15,13 @@ export const formatCurrency = (amount, currency = "ETB") => {
   return `${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 };
 
+// "+12.50" / "-3.00": explicit sign for profit figures, which can be negative.
+export const formatSignedAmount = (amount, digits = 2) => {
+  const num = Number(amount) || 0;
+  const rounded = Number(num.toFixed(digits));
+  return `${rounded < 0 ? "-" : "+"}${Math.abs(rounded).toFixed(digits)}`;
+};
+
 // YYYY-MM-DD in the device's local time zone (Ethiopia is UTC+3, so
 // toISOString() would report yesterday's date between midnight and 3 AM).
 export const localDateKey = (value = new Date()) => {

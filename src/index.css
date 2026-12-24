@@ -88,6 +88,9 @@ body {
   min-height: 100vh;
 }
 
+/* A profit figure that is negative (sold below cost) */
+.profit-loss { color: var(--accent-rose); }
+
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   letter-spacing: -0.02em;

@@ -53,6 +53,16 @@ describe("Sale Service Domain Logic", () => {
     expect(result.finalTotal).toBe(295);
   });
 
+  it("reports a negative profit when a discount takes the sale below cost", () => {
+    const cart = [
+      { productId: "prod-1", liters: 2, totalPrice: 200, totalCost: 130 },
+    ];
+
+    const result = calculateCartTotals(cart, 100);
+    expect(result.finalTotal).toBe(100);
+    expect(result.estimatedProfit).toBe(-30);
+  });
+
   it("deducts stock and increments sold liters when sale completes", () => {
     const saleItems = [
       { productId: "prod-1", liters: 15 },
