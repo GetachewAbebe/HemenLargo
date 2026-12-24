@@ -16,6 +16,7 @@ const OPERATION_LABELS = {
   stock_update: "Stock update",
   product_upsert: "Product change",
   product_restock: "Restock",
+  stock_correction: "Stock correction",
   product_delete: "Delete product",
   expense_upsert: "Expense",
   expense_update: "Expense edit",
@@ -39,6 +40,8 @@ const describeOperation = (op, currency) => {
       return amharicName(p);
     case "product_restock":
       return `${p.liters} L → ${p.productId}`;
+    case "stock_correction":
+      return `${p.change > 0 ? "+" : ""}${p.change} L`;
     case "expense_upsert":
     case "expense_update":
       return `${p.title} · ${Number(p.amount || 0).toFixed(2)} ${currency}`;

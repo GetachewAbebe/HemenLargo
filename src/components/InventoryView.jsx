@@ -8,7 +8,7 @@ import AddProductModal from "./inventory/AddProductModal";
 import EditProductModal from "./inventory/EditProductModal";
 import { calculateInventoryMetrics } from "../services/inventoryService";
 import { createRecordId } from "../utils/ids";
-import { BEREKINA, LARGO, amharicCategory, amharicName, productSearchText } from "../utils/productName";
+import { BEREKINA, LARGO, amharicCategory, amharicName, missingProductNames, productSearchText } from "../utils/productName";
 
 export default function InventoryView(props) {
   const context = useApp();
@@ -18,6 +18,7 @@ export default function InventoryView(props) {
   const onAddProduct = props.onAddProduct ?? context.handleAddProduct;
   const onDeleteProduct = props.onDeleteProduct ?? context.handleDeleteProduct;
   const onRestockLiters = props.onRestockLiters ?? context.handleRestockLiters;
+  const onCorrectStock = props.onCorrectStock ?? context.handleCorrectStock;
 
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -42,6 +43,12 @@ export default function InventoryView(props) {
     stockLiters: "",
     minStockAlert: 40,
   });
+
+  const missingNames = missingProductNames(products);
+  const openAdd = () => {
+    setNewProduct((current) => ({ ...current, category: missingNames[0] }));
+    setIsAddModalOpen(true);
+  };
 
   // Edit Product Form State
   const [editForm, setEditForm] = useState(null);
@@ -96,7 +103,7 @@ export default function InventoryView(props) {
   // Open Edit
   const handleOpenEdit = (product) => {
     setSelectedProduct(product);
-    setEditForm({ ...product, name: amharicName(product), category: amharicCategory(product.category) });
+    setEditForm({ ...product, name: amharicName(product), category: amharicCategory(product.category), measuredLiters: String(product.stockLiters) });
     setIsEditModalOpen(true);
   };
 
@@ -105,7 +112,18 @@ export default function InventoryView(props) {
     e.preventDefault();
     if (!editForm) return;
     const name = amharicName({ name: editForm.name });
-    onUpdateProduct({ ...editForm, name, localName: name });
+    const current = products.find((p) => p.id === editForm.id);
+    if (!current) return;
+    if (products.some((p) => p.id !== current.id && amharicName(p) === name) && name !== amharicName(current)) {
+      window.alert(`You already have ${name}.`);
+      return;
+    }
+    const { measuredLiters, ...details } = editForm;
+    onUpdateProduct({ ...details, name, localName: name, stockLiters: current.stockLiters, soldLiters: current.soldLiters });
+    // Only when the owner typed a new amount; sales made while the form was open are kept.
+    if (measuredLiters !== "" && Number(measuredLiters) !== Number(selectedProduct.stockLiters)) {
+      onCorrectStock(current.id, Number(measuredLiters));
+    }
     setIsEditModalOpen(false);
   };
 
@@ -222,9 +240,11 @@ export default function InventoryView(props) {
             ))}
           </div>
         )}
-        <button type="button" className="ui-btn ui-btn--primary pg-toolbar-end" onClick={() => setIsAddModalOpen(true)}>
-          <PackagePlus size={17} /> Add product
-        </button>
+        {missingNames.length > 0 && (
+          <button type="button" className="ui-btn ui-btn--primary pg-toolbar-end" onClick={openAdd}>
+            <PackagePlus size={17} /> Add product
+          </button>
+        )}
       </div>
 
       {filteredProducts.length === 0 ? (
@@ -237,7 +257,7 @@ export default function InventoryView(props) {
               : "Try a different search or category."}
           </span>
           {products.length === 0 && (
-            <button type="button" className="ui-btn ui-btn--primary" onClick={() => setIsAddModalOpen(true)}>
+            <button type="button" className="ui-btn ui-btn--primary" onClick={openAdd}>
               Add product
             </button>
           )}
@@ -275,6 +295,7 @@ export default function InventoryView(props) {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         newProduct={newProduct}
+        availableNames={missingNames}
         setNewProduct={setNewProduct}
         onSubmit={handleCreateProduct}
         currency={currency}

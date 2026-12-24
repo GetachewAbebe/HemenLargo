@@ -31,7 +31,7 @@ export default function EditProductModal({
       icon={Pencil}
       tone={editForm.color || "var(--primary)"}
       title={`Edit ${amharicName(editForm)}`}
-      subtitle="Name, cost, alert level and how it looks on the register."
+      subtitle="Name, stock, cost, alert level and how it looks on the register."
       maxWidth="580px"
     >
       <form onSubmit={onSubmit} className="modal-form">
@@ -56,6 +56,23 @@ export default function EditProductModal({
               onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
             />
           </div>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label" htmlFor="edit-product-stock">
+            Liters in tank now
+          </label>
+          <input
+            id="edit-product-stock"
+            type="number"
+            step="any"
+            min="0"
+            required
+            className="form-input"
+            value={editForm.measuredLiters}
+            onChange={(e) => setEditForm({ ...editForm, measuredLiters: e.target.value })}
+          />
+          <span className="input-hint">Change this only if the real amount is different. Use Refill for a new batch.</span>
         </div>
 
         <div className="form-group-row">

@@ -18,6 +18,7 @@ export default function AddProductModal({
   isOpen,
   onClose,
   newProduct,
+  availableNames,
   setNewProduct,
   onSubmit,
   currency = "ETB",
@@ -53,7 +54,7 @@ export default function AddProductModal({
         <div className="form-group" role="group" aria-label="Product type">
           <span className="form-label">Product type</span>
           <div className="option-cards">
-            {PRODUCT_TYPES.map((type) => {
+            {PRODUCT_TYPES.filter((type) => availableNames.includes(type.id)).map((type) => {
               const isSelected = selectedType.id === type.id;
               return (
                 <button

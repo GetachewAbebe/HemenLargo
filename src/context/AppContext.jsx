@@ -20,7 +20,7 @@ import {
   applyDebtRepayment,
   applySaleEditToStock,
 } from "../services/saleService";
-import { restockProductStock } from "../services/inventoryService";
+import { correctProductStock, restockProductStock } from "../services/inventoryService";
 import {
   fetchSupabaseProducts,
   fetchSupabaseSales,
@@ -45,7 +45,7 @@ import {
 } from "../services/syncQueue";
 import { createRecordId } from "../utils/ids";
 import { mergeRealtimeRows, sortNewestFirst } from "../services/realtimeMerge";
-import { amharicName } from "../utils/productName";
+import { amharicName, missingProductNames } from "../utils/productName";
 
 const STATE_KEYS = {
   config: "SHOP_CONFIG",
@@ -543,9 +543,29 @@ export function AppProvider({ children }) {
     [commit, requireOwner, submitCloudOperation, showToast],
   );
 
+  const handleCorrectStock = useCallback(
+    (productId, measuredLiters) => {
+      if (!requireOwner("correct stock")) return;
+      const { products, change } = correctProductStock(latest.current.products, productId, measuredLiters);
+      if (change === 0) return;
+      commit({ products });
+      void submitCloudOperation("stock_correction", {
+        correctionId: createRecordId("stock"),
+        productId,
+        change,
+      });
+      showToast(`Tank corrected to ${Number(measuredLiters)} L.`);
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
+
   const handleAddProduct = useCallback(
     (newProd) => {
       if (!requireOwner("add products")) return;
+      if (!missingProductNames(latest.current.products).includes(amharicName(newProd))) {
+        showToast(`You already have ${amharicName(newProd)}. Refill or edit it instead.`, "warning");
+        return;
+      }
       const productWithId = newProd.id ? newProd : { ...newProd, id: createRecordId("soap") };
       commit({ products: [productWithId, ...latest.current.products] });
       void submitCloudOperation("product_upsert", productWithId);
@@ -802,6 +822,7 @@ export function AppProvider({ children }) {
       handleVoidSale,
       handleUpdateSale,
       handleRestockLiters,
+      handleCorrectStock,
       handleAddProduct,
       handleUpdateProduct,
       handleDeleteProduct,
@@ -846,6 +867,7 @@ export function AppProvider({ children }) {
       handleVoidSale,
       handleUpdateSale,
       handleRestockLiters,
+      handleCorrectStock,
       handleAddProduct,
       handleUpdateProduct,
       handleDeleteProduct,

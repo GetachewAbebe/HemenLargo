@@ -30,6 +30,12 @@ export function amharicName(product) {
   return name;
 }
 
+/** The products the shop doesn't have yet. It sells one of each. */
+export const missingProductNames = (products = []) => {
+  const names = products.map(amharicName);
+  return [LARGO, BEREKINA].filter((name) => !names.includes(name));
+};
+
 /** Same rule for categories: "Liquid Soap (ላርጎ)" -> "ላርጎ". */
 export function amharicCategory(category) {
   const text = String(category || "").trim();

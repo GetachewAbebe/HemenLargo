@@ -326,6 +326,15 @@ export const restockProductInSupabase = async ({ restockId, productId, liters, c
   if (error) throw withStatus(error, status);
 };
 
+export const correctStockInSupabase = async ({ correctionId, productId, change }) => {
+  const { error, status } = await requireClient().rpc("correct_product_stock", {
+    p_correction_id: correctionId,
+    p_product_id: productId,
+    p_change: Number(change),
+  });
+  if (error) throw withStatus(error, status);
+};
+
 export const updateProductStockInSupabase = async (productId, newStockLiters) => {
   const { data, error, status } = await requireClient()
     .from("products")
@@ -467,6 +476,8 @@ export const runCloudOperation = async (operation) => {
       return upsertProductInSupabase(operation.payload);
     case "product_restock":
       return restockProductInSupabase(operation.payload);
+    case "stock_correction":
+      return correctStockInSupabase(operation.payload);
     case "product_delete":
       return deleteProductFromSupabase(operation.payload.productId);
     case "expense_upsert":

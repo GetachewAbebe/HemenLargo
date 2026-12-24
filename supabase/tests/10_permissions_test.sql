@@ -49,6 +49,15 @@ SELECT restock_product('r1', 'p1', 10, 90);
 SELECT pg_temp.expect((SELECT stock_liters = 60 AND cost_per_liter = 65 FROM products WHERE id = 'p1'),
   'restock adds liters once even when retried, blending cost per liter');
 
+-- Stock corrections can lower a tank, count once when retried, and are audited.
+SELECT correct_product_stock('c1', 'p1', -10);
+SELECT correct_product_stock('c1', 'p1', -10);
+SELECT pg_temp.expect((SELECT stock_liters = 50 FROM products WHERE id = 'p1'), 'stock correction applies once');
+SELECT pg_temp.expect((SELECT (details ->> 'before')::NUMERIC = 60 AND (details ->> 'after')::NUMERIC = 50
+  FROM audit_log WHERE action = 'correct_stock'), 'stock correction is audited');
+SELECT pg_temp.expect_error($$SELECT correct_product_stock('c2', 'p1', -51)$$, 'Stock cannot be negative');
+SELECT correct_product_stock('c3', 'p1', 10);
+
 -- Cashier: can sell, take credit, record payments, add debts and expenses.
 SELECT set_config('request.uid', 'aaaaaaaa-0000-0000-0000-000000000002', false);
 SELECT record_sale('{"id":"REC-1","total":240,"payment_method":"Cash","items":[{"productId":"p1","liters":2}]}');
@@ -68,6 +77,7 @@ SELECT pg_temp.expect_error($$SELECT void_sale('REC-1')$$, 'Only the shop owner 
 SELECT pg_temp.expect_error($$SELECT clear_shop_sales()$$, 'Only the shop owner can clear sales');
 SELECT pg_temp.expect_error($$SELECT upsert_product('{"id":"p1","name":"X","price_per_liter":1}')$$, 'Only the shop owner can change products');
 SELECT pg_temp.expect_error($$SELECT restock_product('r2','p1',5)$$, 'Only the shop owner can restock products');
+SELECT pg_temp.expect_error($$SELECT correct_product_stock('c4','p1',5)$$, 'Only the shop owner can correct stock');
 SELECT pg_temp.expect_error($$SELECT update_sale('{"id":"REC-1","total":1,"items":[{"productId":"p1","liters":1}]}')$$,
   'Only the shop owner can edit sales');
 DELETE FROM products;

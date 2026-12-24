@@ -42,7 +42,7 @@ Newly registered users automatically receive a new shop. Existing user accounts 
 
 ### Releasing an update
 
-1. If `supabase_schema.sql` changed, re-run it in the SQL Editor first (it is safe to re-run). The current version fixes voiding a credit sale and retrying a final debt payment.
+1. If `supabase_schema.sql` changed, re-run it in the SQL Editor first (it is safe to re-run). The current version adds stock corrections (`correct_product_stock`) and fixes voiding a credit sale and retrying a final debt payment.
 2. Bump `version` in `package.json`; it is shown at the bottom of the account dialog, so you can tell which version a device is running.
 3. Push to `main`. The deploy workflow lints, tests, builds and publishes to GitHub Pages.
 
@@ -79,7 +79,7 @@ FROM audit_log ORDER BY created_at DESC LIMIT 50;
 
 ### How stock stays consistent across devices
 
-Stock is only changed on the server by relative amounts: sales subtract, voids and restocks add. Editing a product's name or price never sends a stock number for an existing product, so a device with out-of-date stock cannot overwrite sales or restocks made on another device.
+Stock is only changed on the server by relative amounts: sales subtract, voids and restocks add, and a correction (**Inventory → Edit → Liters in tank now**) sends the difference. Editing a product's name or price never sends a stock number for an existing product, so a device with out-of-date stock cannot overwrite sales or restocks made on another device.
 
 Restocking with a batch cost updates the product's cost per liter to the **weighted average** of the liters already in the tank and the new batch (for example, 50 L @ 60 + 10 L @ 90 → 65 per liter), so profit on remaining stock stays accurate.
 

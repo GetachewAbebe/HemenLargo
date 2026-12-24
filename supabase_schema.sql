@@ -543,6 +543,46 @@ BEGIN
 END;
 $$;
 
+-- Corrects a tank to what was measured. Sent as a change in liters, like every other stock
+-- movement, and kept in the audit log. p_correction_id makes retries idempotent.
+CREATE OR REPLACE FUNCTION correct_product_stock(p_correction_id TEXT, p_product_id TEXT, p_change NUMERIC)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_shop_id UUID := public.current_shop_id();
+  v_stock NUMERIC;
+BEGIN
+  IF v_shop_id IS NULL THEN RAISE EXCEPTION 'No shop is assigned to this user'; END IF;
+  IF NOT public.is_shop_owner() THEN RAISE EXCEPTION 'Only the shop owner can correct stock'; END IF;
+  IF NULLIF(p_correction_id, '') IS NULL THEN RAISE EXCEPTION 'Correction ID is required'; END IF;
+  IF p_change IS NULL OR p_change = 0 THEN RAISE EXCEPTION 'Stock change is required'; END IF;
+
+  SELECT stock_liters INTO v_stock FROM public.products
+  WHERE id = p_product_id AND shop_id = v_shop_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Product % was not found', p_product_id; END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.audit_log
+    WHERE shop_id = v_shop_id AND action = 'correct_stock' AND record_id = p_correction_id
+  ) THEN
+    RETURN;
+  END IF;
+  IF v_stock + p_change < 0 THEN RAISE EXCEPTION 'Stock cannot be negative'; END IF;
+
+  UPDATE public.products SET stock_liters = v_stock + p_change
+  WHERE id = p_product_id AND shop_id = v_shop_id;
+
+  PERFORM public.write_audit_log(
+    v_shop_id, 'correct_stock', 'products', p_correction_id,
+    jsonb_build_object('product_id', p_product_id, 'before', v_stock, 'after', v_stock + p_change)
+  );
+END;
+$$;
+
 -- Creates a debt with zero payments. Balances can only change through record_debt_payment.
 CREATE OR REPLACE FUNCTION create_manual_debt(p_debt JSONB)
 RETURNS VOID
@@ -937,6 +977,8 @@ REVOKE ALL ON FUNCTION upsert_product(JSONB) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION upsert_product(JSONB) TO authenticated;
 REVOKE ALL ON FUNCTION restock_product(TEXT, TEXT, NUMERIC, NUMERIC) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION restock_product(TEXT, TEXT, NUMERIC, NUMERIC) TO authenticated;
+REVOKE ALL ON FUNCTION correct_product_stock(TEXT, TEXT, NUMERIC) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION correct_product_stock(TEXT, TEXT, NUMERIC) TO authenticated;
 REVOKE ALL ON FUNCTION create_manual_debt(JSONB) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION create_manual_debt(JSONB) TO authenticated;
 REVOKE ALL ON FUNCTION record_sale(JSONB) FROM PUBLIC, anon;

@@ -26,6 +26,20 @@ export const blendCostPerLiter = (currentStock, currentCost, addedLiters, batchC
   return Number(((stock * oldCost + added * newCost) / (stock + added)).toFixed(2));
 };
 
+// Sets a tank to the liters measured. Returns the change to send, so sales made on other
+// devices in the meantime are kept.
+export const correctProductStock = (products, productId, measuredLiters) => {
+  const product = products.find((p) => p.id === productId);
+  const measured = Number(measuredLiters);
+  if (!product || !Number.isFinite(measured) || measured < 0) return { products, change: 0 };
+  const change = Number((measured - (Number(product.stockLiters) || 0)).toFixed(2));
+  if (change === 0) return { products, change };
+  return {
+    change,
+    products: products.map((p) => (p.id === productId ? { ...p, stockLiters: Number(measured.toFixed(2)) } : p)),
+  };
+};
+
 export const restockProductStock = (products, productId, litersToAdd, batchCost) => {
   const liters = parseFloat(litersToAdd) || 0;
   const cost = batchCost === "" || batchCost == null ? null : parseFloat(batchCost);
