@@ -20,6 +20,10 @@ import {
 const EMPTY_ARR = [];
 // Older records can have a category that no longer exists; they count as Other.
 const NAMED_IDS = new Set(EXPENSE_CATEGORIES.map((c) => c.id).filter((id) => id !== "Other"));
+const groupIdOf = (expense) => {
+  const id = normalizeExpenseCategory(expense.category);
+  return NAMED_IDS.has(id) ? id : "Other";
+};
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
 const money = (value, digits = 2) =>
@@ -75,11 +79,7 @@ export default function ExpensesView() {
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return periodExpenses
-      .filter((e) => {
-        if (category === "all") return true;
-        const id = normalizeExpenseCategory(e.category);
-        return category === "Other" ? !NAMED_IDS.has(id) : id === category;
-      })
+      .filter((e) => category === "all" || groupIdOf(e) === category)
       .filter(
         (e) =>
           !q ||
@@ -89,6 +89,15 @@ export default function ExpensesView() {
       )
       .sort((a, b) => new Date(b.date) - new Date(a.date));
   }, [periodExpenses, category, query]);
+
+  // The list in four parts, one per category. Empty parts are left out while searching or filtering.
+  const groups = useMemo(() => {
+    const showEmpty = category === "all" && !query.trim();
+    return EXPENSE_CATEGORIES.map((c) => {
+      const items = visible.filter((e) => groupIdOf(e) === c.id);
+      return { ...c, items, total: items.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0) };
+    }).filter((group) => showEmpty || group.items.length > 0);
+  }, [visible, category, query]);
 
   const periodLabel = PERIODS.find((p) => p.id === period)?.label.toLowerCase();
   const chemical = totals.byCategory.Chemical;
@@ -214,69 +223,75 @@ export default function ExpensesView() {
                 <tr>
                   <th>Date</th>
                   <th>Expense</th>
-                  <th>Category</th>
                   <th>Paid with</th>
                   <th className="num">Amount</th>
                   {isOwner && <th aria-label="Actions" />}
                 </tr>
               </thead>
-              <tbody>
-                {visible.map((exp) => {
-                  const info = categoryInfo(exp.category);
-                  return (
-                    <tr key={exp.id} className="sh-row is-static">
-                      <td className="sh-time">
-                        {formatShopDate(exp.date, calendarSystem)}
-                        <span className="sh-sub">{formatShopTime(exp.date)}</span>
-                      </td>
-                      <td>
-                        <span className="sh-customer">
-                          {exp.title || "Expense"}
-                        </span>
-                        {exp.notes && (
-                          <span className="sh-sub ex-note">{exp.notes}</span>
-                        )}
-                      </td>
-                      <td>
-                        <span
-                          className={`ui-badge${info.badge ? ` ui-badge--${info.badge}` : ""}`}
-                        >
-                          {info.label}
-                        </span>
-                      </td>
-                      <td className="ex-method">{paymentLabel(exp.paymentMethod)}</td>
-                      <td className="num ex-amount">{money(exp.amount)}</td>
-                      {isOwner && (
-                        <td className="sh-actions">
-                          <button
-                            type="button"
-                            className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
-                            title="Edit expense"
-                            aria-label={`Edit ${exp.title}`}
-                            onClick={() => setEditingExpense(exp)}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
-                            title="Delete expense"
-                            aria-label={`Delete ${exp.title}`}
-                            onClick={() => {
-                              if (
-                                window.confirm(`Delete expense "${exp.title}"?`)
-                              )
-                                handleDeleteExpense(exp.id);
-                            }}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+              {groups.map((group) => (
+                <tbody key={group.id} style={{ "--group-color": group.color }}>
+                  <tr className="sh-day ex-group">
+                    <th colSpan={3} scope="rowgroup">
+                      {group.label}
+                      <span className="sh-day-count">{plural(group.items.length, "expense")}</span>
+                    </th>
+                    <th className="num">
+                      <span className="sh-day-total">{money(group.total)}</span>
+                    </th>
+                    {isOwner && <th />}
+                  </tr>
+                  {group.items.map((exp) => {
+                    // An older record under Other keeps showing what it was filed as.
+                    const oldCategory = group.id === "Other" ? categoryInfo(exp.category).label : "Other";
+                    return (
+                      <tr key={exp.id} className="sh-row is-static">
+                        <td className="sh-time">
+                          {formatShopDate(exp.date, calendarSystem)}
+                          <span className="sh-sub">{formatShopTime(exp.date)}</span>
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
+                        <td>
+                          <span className="sh-customer">
+                            {exp.title || "Expense"}
+                          </span>
+                          {oldCategory !== "Other" && <span className="sh-sub">{oldCategory}</span>}
+                          {exp.notes && (
+                            <span className="sh-sub ex-note">{exp.notes}</span>
+                          )}
+                        </td>
+                        <td className="ex-method">{paymentLabel(exp.paymentMethod)}</td>
+                        <td className="num ex-amount">{money(exp.amount)}</td>
+                        {isOwner && (
+                          <td className="sh-actions">
+                            <button
+                              type="button"
+                              className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
+                              title="Edit expense"
+                              aria-label={`Edit ${exp.title}`}
+                              onClick={() => setEditingExpense(exp)}
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
+                              title="Delete expense"
+                              aria-label={`Delete ${exp.title}`}
+                              onClick={() => {
+                                if (
+                                  window.confirm(`Delete expense "${exp.title}"?`)
+                                )
+                                  handleDeleteExpense(exp.id);
+                              }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
             </table>
           )}
         </div>

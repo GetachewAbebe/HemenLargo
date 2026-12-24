@@ -65,3 +65,18 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The list is split by category: each part has a band in the category's color. */
+.ex-group th {
+  border-color: color-mix(in srgb, var(--group-color) 28%, transparent);
+  background: color-mix(in srgb, var(--group-color) 12%, var(--bg-surface));
+  color: color-mix(in srgb, var(--group-color) 60%, #000);
+}
+
+.ex-group th:first-child {
+  box-shadow: inset 4px 0 0 var(--group-color);
+}
+
+.ex-group .sh-day-total {
+  background: color-mix(in srgb, var(--group-color) 75%, #000);
+}
