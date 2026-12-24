@@ -98,23 +98,29 @@ export function AppProvider({ children }) {
     latest.current = { config, products, sales, expenses, debts, activeShopId };
   });
 
-  const setters = useMemo(() => ({
-    config: setConfig,
-    products: setProducts,
-    sales: setSales,
-    expenses: setExpenses,
-    debts: setDebts,
-  }), []);
+  const setters = useMemo(
+    () => ({
+      config: setConfig,
+      products: setProducts,
+      sales: setSales,
+      expenses: setExpenses,
+      debts: setDebts,
+    }),
+    [],
+  );
 
   // Updates state, the handler-visible snapshot, and the shop's local cache together.
-  const commit = useCallback((updates, { persist = true } = {}) => {
-    const shopId = latest.current.activeShopId;
-    for (const [name, value] of Object.entries(updates)) {
-      latest.current = { ...latest.current, [name]: value };
-      setters[name](value);
-      if (persist && shopId) saveToStorage(STATE_KEYS[name], value, shopId);
-    }
-  }, [setters]);
+  const commit = useCallback(
+    (updates, { persist = true } = {}) => {
+      const shopId = latest.current.activeShopId;
+      for (const [name, value] of Object.entries(updates)) {
+        latest.current = { ...latest.current, [name]: value };
+        setters[name](value);
+        if (persist && shopId) saveToStorage(STATE_KEYS[name], value, shopId);
+      }
+    },
+    [setters],
+  );
 
   const toastTimer = useRef(null);
   const showToast = useCallback((message, type = "success") => {
@@ -127,13 +133,16 @@ export function AppProvider({ children }) {
   // immediate feedback instead of a local change that the cloud later rejects.
   // While the role is still unknown (first offline load) the server is the guard.
   const isOwner = role !== "cashier";
-  const requireOwner = useCallback((action) => {
-    if (role === "cashier") {
-      showToast(`Only the shop owner can ${action}.`, "warning");
-      return false;
-    }
-    return true;
-  }, [role, showToast]);
+  const requireOwner = useCallback(
+    (action) => {
+      if (role === "cashier") {
+        showToast(`Only the shop owner can ${action}.`, "warning");
+        return false;
+      }
+      return true;
+    },
+    [role, showToast],
+  );
 
   const refreshSyncState = useCallback((shopId = latest.current.activeShopId) => {
     if (!shopId) return;
@@ -183,60 +192,77 @@ export function AppProvider({ children }) {
 
   const reloadCloudData = useRef(null);
   const flushInFlight = useRef(null);
-  const flushPending = useCallback(async (shopId) => {
-    if (flushInFlight.current) return flushInFlight.current;
-    const run = (async () => {
-      try {
-        const { failed } = await flushCloudOperations(shopId, runCloudOperation);
-        if (failed) {
-          showToast(`${failed} change(s) were rejected by the cloud. Review them in Settings → Sync issues.`, "warning");
+  const flushPending = useCallback(
+    async (shopId) => {
+      if (flushInFlight.current) return flushInFlight.current;
+      const run = (async () => {
+        try {
+          const { failed } = await flushCloudOperations(shopId, runCloudOperation);
+          if (failed) {
+            showToast(
+              failed === 1
+                ? "1 change was rejected by the cloud. Open Settings → Sync problems to see why."
+                : `${failed} changes were rejected by the cloud. Open Settings → Sync problems to see why.`,
+              "warning",
+            );
+          }
+        } finally {
+          flushInFlight.current = null;
+          refreshSyncState(shopId);
         }
-      } finally {
-        flushInFlight.current = null;
-        refreshSyncState(shopId);
-      }
-    })();
-    flushInFlight.current = run;
-    return run;
-  }, [refreshSyncState, showToast]);
+      })();
+      flushInFlight.current = run;
+      return run;
+    },
+    [refreshSyncState, showToast],
+  );
 
   // Every change is written to the device's outbox *before* any network call, then the
   // outbox is sent in order. A hung request, closed tab, or restart can never lose a
   // change, and changes always reach the cloud in the order they were made. All cloud
   // operations are idempotent, so a change that is re-sent after a crash is harmless.
-  const submitCloudOperation = useCallback(async (type, payload) => {
-    const shopId = latest.current.activeShopId;
-    if (!shopId) return false;
-    const operation = { type, payload };
+  const submitCloudOperation = useCallback(
+    async (type, payload) => {
+      const shopId = latest.current.activeShopId;
+      if (!shopId) return false;
+      const operation = { type, payload };
 
-    try {
-      enqueueCloudOperation(shopId, operation);
-    } catch (queueError) {
-      // Browser storage is full: the change can't be kept for later, so try to send it now.
-      console.error("Could not save the pending cloud operation:", queueError);
       try {
-        await runCloudOperation(operation);
-        return true;
-      } catch (error) {
-        showToast(`${queueError.message} The cloud could not be reached either: ${error.message}`, "warning");
-        return false;
+        enqueueCloudOperation(shopId, operation);
+      } catch (queueError) {
+        // Browser storage is full: the change can't be kept for later, so try to send it now.
+        console.error("Could not save the pending cloud operation:", queueError);
+        try {
+          await runCloudOperation(operation);
+          return true;
+        } catch (error) {
+          showToast(`${queueError.message} The cloud could not be reached either: ${error.message}`, "warning");
+          return false;
+        }
       }
-    }
 
-    refreshSyncState(shopId);
-    if (!isOnline()) {
-      showToast(`Saved on this device. ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`, "warning");
+      refreshSyncState(shopId);
+      if (!isOnline()) {
+        showToast(
+          `Saved on this device. ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`,
+          "warning",
+        );
+        return true;
+      }
+
+      try {
+        await flushPending(shopId);
+      } catch (error) {
+        console.warn(`Cloud operation "${type}" will be retried:`, error);
+        showToast(
+          `Saved on this device. ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`,
+          "warning",
+        );
+      }
       return true;
-    }
-
-    try {
-      await flushPending(shopId);
-    } catch (error) {
-      console.warn(`Cloud operation "${type}" will be retried:`, error);
-      showToast(`Saved on this device. ${getPendingCloudOperationCount(shopId)} change(s) will sync when reconnected.`, "warning");
-    }
-    return true;
-  }, [flushPending, refreshSyncState, showToast]);
+    },
+    [flushPending, refreshSyncState, showToast],
+  );
 
   // Listen to browser storage quota warnings
   useEffect(() => {
@@ -246,7 +272,7 @@ export function AppProvider({ children }) {
         isQuota
           ? "Warning: Browser local storage is full. Please export an emergency backup JSON!"
           : "Notice: Unable to write to local storage cache.",
-        "warning"
+        "warning",
       );
     };
 
@@ -365,7 +391,7 @@ export function AppProvider({ children }) {
       }),
       mergeOrRefresh("expenses", fetchSupabaseExpenses, { normalize: normalizeExpenseFromSupabase }),
       () => refresh(fetchSupabaseDebts, "debts"),
-      () => refresh(fetchSupabaseConfig, "config")
+      () => refresh(fetchSupabaseConfig, "config"),
     );
 
     const handleOnline = () => {
@@ -386,231 +412,285 @@ export function AppProvider({ children }) {
 
   // ---- Sync issue management ----
 
-  const retrySyncIssue = useCallback(async (operationId) => {
-    const shopId = latest.current.activeShopId;
-    if (!shopId) return;
-    requeueFailedCloudOperation(shopId, operationId);
-    refreshSyncState(shopId);
-    try {
-      await flushPending(shopId);
-      if (!getFailedCloudOperations(shopId).some((op) => op.id === operationId)) {
-        showToast("Change synced to the cloud.");
+  const retrySyncIssue = useCallback(
+    async (operationId) => {
+      const shopId = latest.current.activeShopId;
+      if (!shopId) return;
+      requeueFailedCloudOperation(shopId, operationId);
+      refreshSyncState(shopId);
+      try {
+        await flushPending(shopId);
+        if (!getFailedCloudOperations(shopId).some((op) => op.id === operationId)) {
+          showToast("Change synced to the cloud.");
+        }
+      } catch (error) {
+        showToast(`Still offline. The change will retry automatically: ${error.message}`, "warning");
       }
-    } catch (error) {
-      showToast(`Still offline. The change will retry automatically: ${error.message}`, "warning");
-    }
-  }, [flushPending, refreshSyncState, showToast]);
+    },
+    [flushPending, refreshSyncState, showToast],
+  );
 
-  const discardSyncIssue = useCallback((operationId) => {
-    const shopId = latest.current.activeShopId;
-    if (!shopId) return;
-    discardFailedCloudOperation(shopId, operationId);
-    refreshSyncState(shopId);
-    showToast("Change discarded. Cloud data will be reloaded.", "info");
-    void reloadCloudData.current?.();
-  }, [refreshSyncState, showToast]);
+  const discardSyncIssue = useCallback(
+    (operationId) => {
+      const shopId = latest.current.activeShopId;
+      if (!shopId) return;
+      discardFailedCloudOperation(shopId, operationId);
+      refreshSyncState(shopId);
+      showToast("Change discarded. Cloud data will be reloaded.", "info");
+      void reloadCloudData.current?.();
+    },
+    [refreshSyncState, showToast],
+  );
 
   // ---- Domain handlers ----
 
-  const handleCompleteSale = useCallback((newSale) => {
-    const { products, sales, debts, config } = latest.current;
-    const updates = {
-      products: deductStockForSale(products, newSale.items),
-      sales: [newSale, ...sales],
-    };
-
-    // If sale is on credit, automatically generate a debt record
-    if (newSale.paymentMethod === "Credit" || newSale.status === "Credit") {
-      const newDebt = {
-        id: `debt-${newSale.id.replace("REC-", "")}`,
-        customerName: newSale.customerName,
-        customerPhone: newSale.customerPhone,
-        saleId: newSale.id,
-        date: newSale.date,
-        totalAmount: newSale.total,
-        paidAmount: 0,
-        remainingBalance: newSale.total,
-        dueDate: newSale.creditDueDate || "",
-        status: "Unpaid",
-        notes: newSale.note || "Sale on credit",
-        payments: [],
+  const handleCompleteSale = useCallback(
+    (newSale) => {
+      const { products, sales, debts, config } = latest.current;
+      const updates = {
+        products: deductStockForSale(products, newSale.items),
+        sales: [newSale, ...sales],
       };
-      updates.debts = [newDebt, ...debts];
-    }
 
-    commit(updates);
-    void submitCloudOperation("sale", newSale);
+      // If sale is on credit, automatically generate a debt record
+      if (newSale.paymentMethod === "Credit" || newSale.status === "Credit") {
+        const newDebt = {
+          id: `debt-${newSale.id.replace("REC-", "")}`,
+          customerName: newSale.customerName,
+          customerPhone: newSale.customerPhone,
+          saleId: newSale.id,
+          date: newSale.date,
+          totalAmount: newSale.total,
+          paidAmount: 0,
+          remainingBalance: newSale.total,
+          dueDate: newSale.creditDueDate || "",
+          status: "Unpaid",
+          notes: newSale.note || "Sale on credit",
+          payments: [],
+        };
+        updates.debts = [newDebt, ...debts];
+      }
 
-    setActiveReceipt(newSale);
-    showToast(`Sale recorded successfully! Total: ${newSale.total.toFixed(2)} ${config.currency}`);
-  }, [commit, submitCloudOperation, showToast]);
+      commit(updates);
+      void submitCloudOperation("sale", newSale);
 
-  const handleVoidSale = useCallback((saleToVoid) => {
-    if (!requireOwner("void sales")) return;
-    const { products, sales, debts } = latest.current;
-    const linkedDebt = debts.find((debt) => debt.saleId === saleToVoid.id);
-    if (linkedDebt?.paidAmount > 0) {
-      showToast("This credit sale has repayments and cannot be voided.", "warning");
-      return;
-    }
+      setActiveReceipt(newSale);
+      showToast(`Sale recorded successfully! Total: ${newSale.total.toFixed(2)} ${config.currency}`);
+    },
+    [commit, submitCloudOperation, showToast],
+  );
 
-    commit({
-      products: restoreStockForVoidedSale(products, saleToVoid.items),
-      sales: sales.filter((s) => s.id !== saleToVoid.id),
-      debts: debts.filter((debt) => debt.saleId !== saleToVoid.id),
-    });
-    void submitCloudOperation("void_sale", { saleId: saleToVoid.id });
+  const handleVoidSale = useCallback(
+    (saleToVoid) => {
+      if (!requireOwner("void sales")) return;
+      const { products, sales, debts } = latest.current;
+      const linkedDebt = debts.find((debt) => debt.saleId === saleToVoid.id);
+      if (linkedDebt?.paidAmount > 0) {
+        showToast("This credit sale has repayments and cannot be voided.", "warning");
+        return;
+      }
 
-    showToast(`Receipt ${saleToVoid.id} voided. Stock returned to tanks!`, "info");
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+      commit({
+        products: restoreStockForVoidedSale(products, saleToVoid.items),
+        sales: sales.filter((s) => s.id !== saleToVoid.id),
+        debts: debts.filter((debt) => debt.saleId !== saleToVoid.id),
+      });
+      void submitCloudOperation("void_sale", { saleId: saleToVoid.id });
 
-  const handleRestockLiters = useCallback((productId, litersToAdd, batchCost) => {
-    if (!requireOwner("restock products")) return;
-    const liters = parseFloat(litersToAdd) || 0;
-    if (liters <= 0) return;
-    const costPerLiter = batchCost ? parseFloat(batchCost) : null;
+      showToast(`Receipt ${saleToVoid.id} voided. Stock returned to tanks!`, "info");
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
-    commit({ products: restockProductStock(latest.current.products, productId, liters, batchCost) });
-    // Sent as a delta so restocks and sales from other devices are never overwritten.
-    void submitCloudOperation("product_restock", {
-      restockId: createRecordId("restock"),
-      productId,
-      liters,
-      costPerLiter: Number.isFinite(costPerLiter) ? costPerLiter : null,
-    });
+  const handleRestockLiters = useCallback(
+    (productId, litersToAdd, batchCost) => {
+      if (!requireOwner("restock products")) return;
+      const liters = parseFloat(litersToAdd) || 0;
+      if (liters <= 0) return;
+      const costPerLiter = batchCost ? parseFloat(batchCost) : null;
 
-    showToast(`Added ${liters}L to tank stock!`);
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+      commit({ products: restockProductStock(latest.current.products, productId, liters, batchCost) });
+      // Sent as a delta so restocks and sales from other devices are never overwritten.
+      void submitCloudOperation("product_restock", {
+        restockId: createRecordId("restock"),
+        productId,
+        liters,
+        costPerLiter: Number.isFinite(costPerLiter) ? costPerLiter : null,
+      });
 
-  const handleAddProduct = useCallback((newProd) => {
-    if (!requireOwner("add products")) return;
-    const productWithId = newProd.id ? newProd : { ...newProd, id: createRecordId("soap") };
-    commit({ products: [productWithId, ...latest.current.products] });
-    void submitCloudOperation("product_upsert", productWithId);
-    showToast(`Added new soap variety: "${productWithId.name}"`);
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+      showToast(`Added ${liters}L to tank stock!`);
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
-  const handleUpdateProduct = useCallback((updatedProd, { silent = false } = {}) => {
-    if (!requireOwner("edit products")) return false;
-    commit({ products: latest.current.products.map((p) => (p.id === updatedProd.id ? updatedProd : p)) });
-    void submitCloudOperation("product_upsert", updatedProd);
-    if (!silent) showToast(`Updated product details for "${updatedProd.name}"`);
-    return true;
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+  const handleAddProduct = useCallback(
+    (newProd) => {
+      if (!requireOwner("add products")) return;
+      const productWithId = newProd.id ? newProd : { ...newProd, id: createRecordId("soap") };
+      commit({ products: [productWithId, ...latest.current.products] });
+      void submitCloudOperation("product_upsert", productWithId);
+      showToast(`Added new soap variety: "${productWithId.name}"`);
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
-  const handleDeleteProduct = useCallback((productId) => {
-    if (!requireOwner("delete products")) return;
-    commit({ products: latest.current.products.filter((p) => p.id !== productId) });
-    void submitCloudOperation("product_delete", { productId });
-    showToast("Product deleted from catalog.");
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+  const handleUpdateProduct = useCallback(
+    (updatedProd, { silent = false } = {}) => {
+      if (!requireOwner("edit products")) return false;
+      commit({ products: latest.current.products.map((p) => (p.id === updatedProd.id ? updatedProd : p)) });
+      void submitCloudOperation("product_upsert", updatedProd);
+      if (!silent) showToast(`Updated product details for "${updatedProd.name}"`);
+      return true;
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
+
+  const handleDeleteProduct = useCallback(
+    (productId) => {
+      if (!requireOwner("delete products")) return;
+      commit({ products: latest.current.products.filter((p) => p.id !== productId) });
+      void submitCloudOperation("product_delete", { productId });
+      showToast("Product deleted from catalog.");
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
   // Owner-only. Returns true when the edit was applied.
-  const handleUpdateSale = useCallback((updatedSale) => {
-    if (!requireOwner("edit sales")) return false;
-    const { products, sales } = latest.current;
-    const original = sales.find((s) => s.id === updatedSale.id);
-    if (!original) {
-      showToast("This sale no longer exists.", "warning");
-      return false;
-    }
-    if (original.paymentMethod === "Credit" || updatedSale.paymentMethod === "Credit") {
-      showToast("Credit sales can't be edited.", "warning");
-      return false;
-    }
-    const result = applySaleEditToStock(products, original.items, updatedSale.items);
-    if (result.error) {
-      showToast(result.error, "warning");
-      return false;
-    }
-    commit({
-      products: result.products,
-      sales: sales.map((s) => (s.id === updatedSale.id ? updatedSale : s)),
-    });
-    void submitCloudOperation("sale_update", updatedSale);
-    showToast(`Sale ${updatedSale.id} updated.`);
-    return true;
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+  const handleUpdateSale = useCallback(
+    (updatedSale) => {
+      if (!requireOwner("edit sales")) return false;
+      const { products, sales } = latest.current;
+      const original = sales.find((s) => s.id === updatedSale.id);
+      if (!original) {
+        showToast("This sale no longer exists.", "warning");
+        return false;
+      }
+      if (original.paymentMethod === "Credit" || updatedSale.paymentMethod === "Credit") {
+        showToast("Credit sales can't be edited.", "warning");
+        return false;
+      }
+      const result = applySaleEditToStock(products, original.items, updatedSale.items);
+      if (result.error) {
+        showToast(result.error, "warning");
+        return false;
+      }
+      commit({
+        products: result.products,
+        sales: sales.map((s) => (s.id === updatedSale.id ? updatedSale : s)),
+      });
+      void submitCloudOperation("sale_update", updatedSale);
+      showToast(`Sale ${updatedSale.id} updated.`);
+      return true;
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
-  const handleAddExpense = useCallback((expenseRecord) => {
-    commit({ expenses: [expenseRecord, ...latest.current.expenses] });
-    void submitCloudOperation("expense_upsert", expenseRecord);
-    showToast(`Expense of ${expenseRecord.amount.toFixed(2)} ${latest.current.config.currency} recorded!`);
-  }, [commit, submitCloudOperation, showToast]);
+  const handleAddExpense = useCallback(
+    (expenseRecord) => {
+      commit({ expenses: [expenseRecord, ...latest.current.expenses] });
+      void submitCloudOperation("expense_upsert", expenseRecord);
+      showToast(`Expense of ${expenseRecord.amount.toFixed(2)} ${latest.current.config.currency} recorded!`);
+    },
+    [commit, submitCloudOperation, showToast],
+  );
 
-  const handleUpdateExpense = useCallback((expense) => {
-    if (!requireOwner("edit expenses")) return false;
-    commit({ expenses: latest.current.expenses.map((e) => (e.id === expense.id ? expense : e)) });
-    void submitCloudOperation("expense_update", expense);
-    showToast("Expense updated.");
-    return true;
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+  const handleUpdateExpense = useCallback(
+    (expense) => {
+      if (!requireOwner("edit expenses")) return false;
+      commit({ expenses: latest.current.expenses.map((e) => (e.id === expense.id ? expense : e)) });
+      void submitCloudOperation("expense_update", expense);
+      showToast("Expense updated.");
+      return true;
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
-  const handleDeleteExpense = useCallback((expenseId) => {
-    if (!requireOwner("delete expenses")) return;
-    commit({ expenses: latest.current.expenses.filter((e) => e.id !== expenseId) });
-    void submitCloudOperation("expense_delete", { expenseId });
-    showToast("Expense record deleted.");
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+  const handleDeleteExpense = useCallback(
+    (expenseId) => {
+      if (!requireOwner("delete expenses")) return;
+      commit({ expenses: latest.current.expenses.filter((e) => e.id !== expenseId) });
+      void submitCloudOperation("expense_delete", { expenseId });
+      showToast("Expense record deleted.");
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
-  const handleRecordDebtRepayment = useCallback((debtId, paymentAmount, paymentMethod = "Cash", paymentNote = "") => {
-    const amount = parseFloat(paymentAmount) || 0;
-    if (amount <= 0) return;
-    const { debts, config } = latest.current;
+  const handleRecordDebtRepayment = useCallback(
+    (debtId, paymentAmount, paymentMethod = "Cash", paymentNote = "") => {
+      const amount = parseFloat(paymentAmount) || 0;
+      if (amount <= 0) return;
+      const { debts, config } = latest.current;
 
-    const debt = debts.find((item) => item.id === debtId);
-    if (!debt) return;
-    if (amount > debt.remainingBalance) {
-      showToast(`Payment cannot exceed the remaining balance of ${debt.remainingBalance.toFixed(2)} ${config.currency}.`, "warning");
-      return;
-    }
+      const debt = debts.find((item) => item.id === debtId);
+      if (!debt) return;
+      if (amount > debt.remainingBalance) {
+        showToast(
+          `Payment cannot exceed the remaining balance of ${debt.remainingBalance.toFixed(2)} ${config.currency}.`,
+          "warning",
+        );
+        return;
+      }
 
-    const updatedDebt = applyDebtRepayment(debt, amount, paymentMethod, paymentNote);
-    const payment = updatedDebt.payments[0];
-    commit({ debts: debts.map((d) => (d.id === debtId ? updatedDebt : d)) });
-    if (payment && updatedDebt !== debt) void submitCloudOperation("debt_payment", { debtId, payment });
+      const updatedDebt = applyDebtRepayment(debt, amount, paymentMethod, paymentNote);
+      const payment = updatedDebt.payments[0];
+      commit({ debts: debts.map((d) => (d.id === debtId ? updatedDebt : d)) });
+      if (payment && updatedDebt !== debt) void submitCloudOperation("debt_payment", { debtId, payment });
 
-    showToast(`Repayment of ${amount.toFixed(2)} ${config.currency} recorded!`);
-  }, [commit, submitCloudOperation, showToast]);
+      showToast(`Repayment of ${amount.toFixed(2)} ${config.currency} recorded!`);
+    },
+    [commit, submitCloudOperation, showToast],
+  );
 
-  const handleCreateDebt = useCallback((newDebt) => {
-    // New debts always start unpaid; repayments are recorded separately.
-    const debt = {
-      ...newDebt,
-      paidAmount: 0,
-      remainingBalance: Number(newDebt.totalAmount) || 0,
-      status: "Unpaid",
-      payments: [],
-    };
-    commit({ debts: [debt, ...latest.current.debts] });
-    void submitCloudOperation("debt_upsert", debt);
-    showToast(`Debt record created for "${debt.customerName}"`);
-  }, [commit, submitCloudOperation, showToast]);
+  const handleCreateDebt = useCallback(
+    (newDebt) => {
+      // New debts always start unpaid; repayments are recorded separately.
+      const debt = {
+        ...newDebt,
+        paidAmount: 0,
+        remainingBalance: Number(newDebt.totalAmount) || 0,
+        status: "Unpaid",
+        payments: [],
+      };
+      commit({ debts: [debt, ...latest.current.debts] });
+      void submitCloudOperation("debt_upsert", debt);
+      showToast(`Debt record created for "${debt.customerName}"`);
+    },
+    [commit, submitCloudOperation, showToast],
+  );
 
-  const handleDeleteDebt = useCallback((debtId) => {
-    if (!requireOwner("delete debt records")) return;
-    commit({ debts: latest.current.debts.filter((d) => d.id !== debtId) });
-    void submitCloudOperation("debt_delete", { debtId });
-    showToast("Debt record removed.");
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+  const handleDeleteDebt = useCallback(
+    (debtId) => {
+      if (!requireOwner("delete debt records")) return;
+      commit({ debts: latest.current.debts.filter((d) => d.id !== debtId) });
+      void submitCloudOperation("debt_delete", { debtId });
+      showToast("Debt record removed.");
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
-  const handleSaveConfig = useCallback((newConfig) => {
-    if (!requireOwner("change shop settings")) return;
-    commit({ config: newConfig });
-    void submitCloudOperation("config_upsert", { config: newConfig, shopId: latest.current.activeShopId });
-    showToast("Shop settings updated!");
-  }, [commit, requireOwner, submitCloudOperation, showToast]);
+  const handleSaveConfig = useCallback(
+    (newConfig) => {
+      if (!requireOwner("change shop settings")) return;
+      commit({ config: newConfig });
+      void submitCloudOperation("config_upsert", { config: newConfig, shopId: latest.current.activeShopId });
+      showToast("Shop settings updated!");
+    },
+    [commit, requireOwner, submitCloudOperation, showToast],
+  );
 
   const handleResetDefaults = useCallback(() => {
     if (!requireOwner("reset shop data")) return;
     const fresh = resetToDefaults(latest.current.activeShopId);
-    commit({
-      config: fresh.config,
-      products: fresh.products,
-      sales: fresh.sales,
-      expenses: fresh.expenses,
-      debts: fresh.debts || [],
-    }, { persist: false });
+    commit(
+      {
+        config: fresh.config,
+        products: fresh.products,
+        sales: fresh.sales,
+        expenses: fresh.expenses,
+        debts: fresh.debts || [],
+      },
+      { persist: false },
+    );
     showToast("Starter data restored on this device only. Cloud records were not changed.", "warning");
   }, [commit, requireOwner, showToast]);
 
@@ -621,32 +701,37 @@ export function AppProvider({ children }) {
     showToast("Sales transactions cleared on this device and queued for cloud sync.");
   }, [commit, requireOwner, submitCloudOperation, showToast]);
 
-  const handleImportData = useCallback((rawImportedData) => {
-    if (!requireOwner("import backups")) return;
-    const sanitized = sanitizeImportPayload(rawImportedData);
-    if (!sanitized) {
-      showToast("Invalid backup file format.", "warning");
-      return;
-    }
+  const handleImportData = useCallback(
+    (rawImportedData) => {
+      if (!requireOwner("import backups")) return;
+      const sanitized = sanitizeImportPayload(rawImportedData);
+      if (!sanitized) {
+        showToast("Invalid backup file format.", "warning");
+        return;
+      }
 
-    const updates = {};
-    if (sanitized.config) updates.config = sanitized.config;
-    if (sanitized.products && sanitized.products.length > 0) updates.products = sanitized.products;
-    if (sanitized.sales) updates.sales = sanitized.sales;
-    if (sanitized.expenses) updates.expenses = sanitized.expenses;
-    if (sanitized.debts) updates.debts = sanitized.debts;
-    commit(updates);
-    showToast("Backup imported to this device. Cloud data was not changed; verify it before syncing.", "warning");
-  }, [commit, requireOwner, showToast]);
+      const updates = {};
+      if (sanitized.config) updates.config = sanitized.config;
+      if (sanitized.products && sanitized.products.length > 0) updates.products = sanitized.products;
+      if (sanitized.sales) updates.sales = sanitized.sales;
+      if (sanitized.expenses) updates.expenses = sanitized.expenses;
+      if (sanitized.debts) updates.debts = sanitized.debts;
+      commit(updates);
+      showToast("Backup imported to this device. Cloud data was not changed; verify it before syncing.", "warning");
+    },
+    [commit, requireOwner, showToast],
+  );
 
   const lowStockCount = useMemo(
     () => products.filter((p) => p.stockLiters <= (p.minStockAlert || 40)).length,
-    [products]
+    [products],
   );
 
   const unpaidDebtsCount = useMemo(
-    () => debts.filter((d) => d.status !== "Settled" && (d.remainingBalance > 0 || d.totalAmount > (d.paidAmount || 0))).length,
-    [debts]
+    () =>
+      debts.filter((d) => d.status !== "Settled" && (d.remainingBalance > 0 || d.totalAmount > (d.paidAmount || 0)))
+        .length,
+    [debts],
   );
 
   const currency = config?.currency || "ETB";
@@ -658,66 +743,96 @@ export function AppProvider({ children }) {
       calendarSystem: "ethiopian",
       calendarStyle: !config?.calendarStyle || config.calendarStyle === "dual" ? "amharic" : config.calendarStyle,
     }),
-    [config]
+    [config],
   );
 
-  const contextValue = useMemo(() => ({
-    // State
-    activeTab,
-    setActiveTab,
-    config: shopConfig,
-    products,
-    sales,
-    expenses,
-    debts,
-    activeReceipt,
-    setActiveReceipt,
-    toast,
-    showToast,
-    currency,
-    lowStockCount,
-    unpaidDebtsCount,
-    cloudStatus,
-    activeShopId,
-    activateShop,
-    deactivateShop,
-    role,
-    isOwner,
-    syncIssues,
-    retrySyncIssue,
-    discardSyncIssue,
+  const contextValue = useMemo(
+    () => ({
+      // State
+      activeTab,
+      setActiveTab,
+      config: shopConfig,
+      products,
+      sales,
+      expenses,
+      debts,
+      activeReceipt,
+      setActiveReceipt,
+      toast,
+      showToast,
+      currency,
+      lowStockCount,
+      unpaidDebtsCount,
+      cloudStatus,
+      activeShopId,
+      activateShop,
+      deactivateShop,
+      role,
+      isOwner,
+      syncIssues,
+      retrySyncIssue,
+      discardSyncIssue,
 
-    // Handlers
-    handleCompleteSale,
-    handleVoidSale,
-    handleUpdateSale,
-    handleRestockLiters,
-    handleAddProduct,
-    handleUpdateProduct,
-    handleDeleteProduct,
-    handleAddExpense,
-    handleDeleteExpense,
-    handleUpdateExpense,
-    handleRecordDebtRepayment,
-    handleCreateDebt,
-    handleDeleteDebt,
-    handleSaveConfig,
-    handleResetDefaults,
-    handleClearTransactionsOnly,
-    handleImportData,
-  }), [
-    activeTab, shopConfig, products, sales, expenses, debts, activeReceipt, toast, showToast,
-    currency, lowStockCount, unpaidDebtsCount, cloudStatus, activeShopId, activateShop,
-    deactivateShop, role, isOwner, syncIssues, retrySyncIssue, discardSyncIssue,
-    handleCompleteSale, handleVoidSale, handleUpdateSale, handleRestockLiters, handleAddProduct,
-    handleUpdateProduct, handleDeleteProduct, handleAddExpense, handleDeleteExpense, handleUpdateExpense,
-    handleRecordDebtRepayment, handleCreateDebt, handleDeleteDebt, handleSaveConfig,
-    handleResetDefaults, handleClearTransactionsOnly, handleImportData,
-  ]);
-
-  return (
-    <AppContext.Provider value={contextValue}>
-      {children}
-    </AppContext.Provider>
+      // Handlers
+      handleCompleteSale,
+      handleVoidSale,
+      handleUpdateSale,
+      handleRestockLiters,
+      handleAddProduct,
+      handleUpdateProduct,
+      handleDeleteProduct,
+      handleAddExpense,
+      handleDeleteExpense,
+      handleUpdateExpense,
+      handleRecordDebtRepayment,
+      handleCreateDebt,
+      handleDeleteDebt,
+      handleSaveConfig,
+      handleResetDefaults,
+      handleClearTransactionsOnly,
+      handleImportData,
+    }),
+    [
+      activeTab,
+      shopConfig,
+      products,
+      sales,
+      expenses,
+      debts,
+      activeReceipt,
+      toast,
+      showToast,
+      currency,
+      lowStockCount,
+      unpaidDebtsCount,
+      cloudStatus,
+      activeShopId,
+      activateShop,
+      deactivateShop,
+      role,
+      isOwner,
+      syncIssues,
+      retrySyncIssue,
+      discardSyncIssue,
+      handleCompleteSale,
+      handleVoidSale,
+      handleUpdateSale,
+      handleRestockLiters,
+      handleAddProduct,
+      handleUpdateProduct,
+      handleDeleteProduct,
+      handleAddExpense,
+      handleDeleteExpense,
+      handleUpdateExpense,
+      handleRecordDebtRepayment,
+      handleCreateDebt,
+      handleDeleteDebt,
+      handleSaveConfig,
+      handleResetDefaults,
+      handleClearTransactionsOnly,
+      handleImportData,
+    ],
   );
+
+  return <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>;
 }
