@@ -87,17 +87,19 @@ export default function SalesView({
     return { revenue, profit, liters, average: filtered.length ? revenue / filtered.length : 0 };
   }, [filtered]);
 
-  // Group the visible rows by day, with a running total per day.
+  // Group the visible rows by day. A day's count and total include its sales still behind "Show more".
   const groups = useMemo(() => {
     const result = [];
-    for (const sale of filtered.slice(0, visibleCount)) {
+    for (const [index, sale] of filtered.entries()) {
       const key = localDateKey(sale.date);
       let group = result[result.length - 1];
       if (!group || group.key !== key) {
-        group = { key, date: sale.date, sales: [], total: 0 };
+        if (index >= visibleCount) break;
+        group = { key, date: sale.date, sales: [], count: 0, total: 0 };
         result.push(group);
       }
-      group.sales.push(sale);
+      if (index < visibleCount) group.sales.push(sale);
+      group.count += 1;
       group.total += sale.total || 0;
     }
     return result;
@@ -269,11 +271,11 @@ export default function SalesView({
                     {sameDay(group.date, now, calendarSystem) ? "Today · " : ""}
                     {formatShopDate(group.date, calendarSystem)}
                     <span className="sh-day-count">
-                      {group.sales.length} {group.sales.length === 1 ? "sale" : "sales"}
+                      {group.count} {group.count === 1 ? "sale" : "sales"}
                     </span>
                   </th>
                   <th className="num" colSpan={1}>
-                    {money(group.total)}
+                    <span className="sh-day-total">{money(group.total)}</span>
                   </th>
                   <th colSpan={2} />
                 </tr>
