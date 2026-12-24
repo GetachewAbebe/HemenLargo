@@ -15,8 +15,16 @@ const PAGES = {
 
 const greeting = (hour) => (hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
 
-export default function TopBar({ userName, onNewSale }) {
-  const { activeTab, config } = useApp();
+const initialsOf = (name) =>
+  (name || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("") || "?";
+
+export default function TopBar({ userName, onNewSale, onOpenAccount }) {
+  const { activeTab, config, syncIssues = [] } = useApp();
   const now = useNow(15_000);
   const page = PAGES[activeTab] || PAGES.dashboard;
   const firstName = (userName || "").trim().split(" ")[0];
@@ -49,6 +57,16 @@ export default function TopBar({ userName, onNewSale }) {
         <button type="button" className="ui-btn ui-btn--primary topbar-new-sale" onClick={onNewSale}>
           <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
           <span>New sale</span>
+        </button>
+        {/* Phones have no sidebar, so this is their way into the profile and settings. */}
+        <button
+          type="button"
+          className="topbar-account"
+          onClick={() => onOpenAccount?.(syncIssues.length ? "settings" : "profile")}
+          aria-label={syncIssues.length ? "Account and settings, sync problems need attention" : "Account and settings"}
+        >
+          {initialsOf(userName)}
+          {syncIssues.length > 0 && <span className="topbar-account-dot" aria-hidden="true" />}
         </button>
       </div>
     </header>

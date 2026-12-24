@@ -143,6 +143,126 @@
   font-size: 0.84rem;
 }
 
+.set-alert--info {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+/* Prices */
+.price-group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.price-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.price-group-head strong {
+  font-size: 0.9rem;
+}
+
+.price-group-head span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.price-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 104px 118px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.price-row + .price-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.price-product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.price-product > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.price-product strong {
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.price-product span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.price-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.price-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.price-field > span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.price-field .form-input {
+  height: 38px;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-profit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-profit small {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.price-profit.is-ok {
+  color: var(--accent-emerald);
+}
+
+.price-profit.is-warn {
+  color: var(--accent-amber);
+}
+
+.price-profit.is-bad {
+  color: var(--accent-rose);
+}
+
 .set-readonly {
   font-size: 0.9rem;
   color: var(--text-muted);
@@ -369,6 +489,20 @@
 
   .acct-version {
     display: none;
+  }
+
+  .price-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .price-product {
+    grid-column: 1 / -1;
+  }
+
+  .price-profit {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: space-between;
   }
 
   .acct-pane {

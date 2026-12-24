@@ -230,7 +230,11 @@ function AppContent() {
       />
 
       <div className="app-body-layout">
-        <TopBar userName={currentUser?.fullName || config.ownerName} onNewSale={startNewSale} />
+        <TopBar
+          userName={currentUser?.fullName || config.ownerName}
+          onNewSale={startNewSale}
+          onOpenAccount={setProfileModalTab}
+        />
         <main className="app-main-viewport">
           <Suspense fallback={<ViewLoader />}>
             {activeTab === "dashboard" && <DashboardView />}

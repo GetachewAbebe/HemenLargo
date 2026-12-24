@@ -401,6 +401,32 @@
   display: none;
 }
 
+.topbar-account {
+  position: relative;
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-light);
+  border-radius: 50%;
+  background: var(--primary-tint);
+  color: var(--primary-strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.topbar-account-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  background: var(--accent-rose);
+}
+
 /* ---------- Mobile tab bar ---------- */
 
 .app-mobile-nav {
@@ -523,6 +549,10 @@
 
   .topbar-new-sale {
     display: inline-flex;
+  }
+
+  .topbar-account {
+    display: grid;
   }
 
   .app-main-viewport {

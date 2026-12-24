@@ -7,6 +7,7 @@ import {
   LogOut,
   RotateCcw,
   Store,
+  Tag,
   UserRound,
   Volume2,
 } from "lucide-react";
@@ -14,6 +15,7 @@ import Modal from "../common/Modal";
 import { soundFX } from "../../utils/audio";
 import { updateActiveUserProfile } from "../../services/authService";
 import SettingsView from "../SettingsView";
+import PricesSection from "./PricesSection";
 import { useApp } from "../../context";
 
 function ProfileSection({ currentUser, config, onUpdateUser, onLogout }) {
@@ -142,6 +144,7 @@ export default function ProfileModal({
   const sections = [
     { id: "profile", label: "Profile", icon: UserRound },
     { id: "shop", label: "Shop details", icon: Store },
+    { id: "prices", label: "Prices", icon: Tag },
     { id: "calendar", label: "Calendar", icon: CalendarDays },
     { id: "backup", label: "Backup", icon: DatabaseBackup },
     { id: "sound", label: "Sound", icon: Volume2 },
@@ -190,6 +193,8 @@ export default function ProfileModal({
               onUpdateUser={onUpdateUser}
               onLogout={onLogout}
             />
+          ) : section === "prices" ? (
+            <PricesSection />
           ) : (
             <SettingsView
               section={section}

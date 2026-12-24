@@ -489,11 +489,12 @@ export function AppProvider({ children }) {
     showToast(`Added new soap variety: "${productWithId.name}"`);
   }, [commit, requireOwner, submitCloudOperation, showToast]);
 
-  const handleUpdateProduct = useCallback((updatedProd) => {
-    if (!requireOwner("edit products")) return;
+  const handleUpdateProduct = useCallback((updatedProd, { silent = false } = {}) => {
+    if (!requireOwner("edit products")) return false;
     commit({ products: latest.current.products.map((p) => (p.id === updatedProd.id ? updatedProd : p)) });
     void submitCloudOperation("product_upsert", updatedProd);
-    showToast(`Updated product details for "${updatedProd.name}"`);
+    if (!silent) showToast(`Updated product details for "${updatedProd.name}"`);
+    return true;
   }, [commit, requireOwner, submitCloudOperation, showToast]);
 
   const handleDeleteProduct = useCallback((productId) => {
