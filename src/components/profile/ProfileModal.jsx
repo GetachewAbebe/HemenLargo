@@ -1,10 +1,126 @@
-import React, { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
+import React, { useState } from "react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Check,
+  DatabaseBackup,
+  LogOut,
+  RotateCcw,
+  Store,
+  UserRound,
+  Volume2,
+} from "lucide-react";
+import Modal from "../common/Modal";
 import { soundFX } from "../../utils/audio";
 import { updateActiveUserProfile } from "../../services/authService";
 import SettingsView from "../SettingsView";
 import { useApp } from "../../context";
 
+function ProfileSection({ currentUser, config, onUpdateUser, onLogout }) {
+  const [fullName, setFullName] = useState(currentUser?.fullName || config?.ownerName || "");
+  const [phone, setPhone] = useState(currentUser?.phone || "");
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  const save = async (e) => {
+    e.preventDefault();
+    soundFX.playPop();
+    try {
+      const updated = await updateActiveUserProfile({
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        shopName: currentUser?.shopName || config?.shopName || "",
+      });
+      // App also copies the owner's name into the shop settings.
+      onUpdateUser?.(updated);
+      setError("");
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      console.error("Could not update the authenticated profile:", err);
+      setError(`Could not save your profile: ${err.message}`);
+    }
+  };
+
+  return (
+    <div className="set-section">
+      <form className="set-section" onSubmit={save}>
+        <header className="set-head">
+          <h3>Your profile</h3>
+          <p>Your name appears on the receipts you print.</p>
+        </header>
+        {error && (
+          <div className="set-alert" role="alert">
+            <AlertTriangle size={16} /> {error}
+          </div>
+        )}
+        <div className="form-group-row">
+          <div className="form-group">
+            <label className="form-label" htmlFor="profile-name">
+              Full name
+            </label>
+            <input
+              id="profile-name"
+              type="text"
+              required
+              className="form-input"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="profile-phone">
+              Phone
+            </label>
+            <input
+              id="profile-phone"
+              type="tel"
+              className="form-input"
+              placeholder="09…"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+        </div>
+        {currentUser?.email && (
+          <div className="form-group">
+            <span className="form-label">Sign-in email</span>
+            <span className="set-readonly">{currentUser.email}</span>
+          </div>
+        )}
+        <footer className="set-actions">
+          {saved && (
+            <span className="set-saved" role="status">
+              <Check size={15} /> Saved
+            </span>
+          )}
+          <button type="submit" className="ui-btn ui-btn--primary">
+            Save profile
+          </button>
+        </footer>
+      </form>
+
+      <div className="set-danger-row">
+        <div>
+          <strong>Sign out</strong>
+          <span>Lock this device. Unsynced changes stay saved on it.</span>
+        </div>
+        <button
+          type="button"
+          className="ui-btn ui-btn--secondary ui-btn--sm"
+          onClick={() => {
+            soundFX.playPop();
+            onLogout();
+          }}
+        >
+          <LogOut size={15} /> Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Account dialog: the user's profile plus every shop setting, one section at a time. */
 export default function ProfileModal({
   currentUser,
   config,
@@ -17,230 +133,72 @@ export default function ProfileModal({
   onClearTransactionsOnly,
   initialTab = "profile",
 }) {
-  const { role } = useApp();
-  const [activeTab, setActiveTab] = useState(initialTab); // 'profile' | 'settings'
-  const [fullName, setFullName] = useState(currentUser?.fullName || config?.ownerName || "Getachew");
-  const [phone, setPhone] = useState(currentUser?.phone || config?.phone || "+251 91 100 0000");
-  const [shopName, setShopName] = useState(currentUser?.shopName || config?.shopName || "Sukie Liquid Soap");
-  const [savedSuccess, setSavedSuccess] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const { role, isOwner, syncIssues = [] } = useApp();
+  const [section, setSection] = useState(() => {
+    if (initialTab !== "settings") return "profile";
+    return syncIssues.length ? "sync" : "shop";
+  });
 
-  // Close on Escape key and prevent background scroll
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [onClose]);
+  const sections = [
+    { id: "profile", label: "Profile", icon: UserRound },
+    { id: "shop", label: "Shop details", icon: Store },
+    { id: "calendar", label: "Calendar", icon: CalendarDays },
+    { id: "backup", label: "Backup", icon: DatabaseBackup },
+    { id: "sound", label: "Sound", icon: Volume2 },
+    ...(syncIssues.length ? [{ id: "sync", label: "Sync problems", icon: AlertTriangle, count: syncIssues.length }] : []),
+    ...(isOwner ? [{ id: "reset", label: "Reset", icon: RotateCcw }] : []),
+  ];
 
-  const handleSaveProfile = async (e) => {
-    e.preventDefault();
-    soundFX.playPop();
+  const name = currentUser?.fullName || config?.ownerName || "Account";
 
-    try {
-      const updated = await updateActiveUserProfile({
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        shopName: shopName.trim(),
-      });
-      if (onUpdateUser) {
-        onUpdateUser(updated);
-      }
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      icon={UserRound}
+      title={name}
+      subtitle={`${role === "cashier" ? "Cashier" : "Owner"} · ${config?.shopName || "Shop"}`}
+      maxWidth="860px"
+      className="acct-modal"
+    >
+      <div className="acct-layout">
+        <nav className="acct-nav" aria-label="Settings sections">
+          {sections.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={`acct-nav-item${section === s.id ? " is-active" : ""}${s.id === "sync" ? " is-warn" : ""}`}
+              aria-current={section === s.id ? "page" : undefined}
+              onClick={() => setSection(s.id)}
+            >
+              <s.icon size={17} />
+              <span>{s.label}</span>
+              {s.count ? <span className="acct-nav-count">{s.count}</span> : null}
+            </button>
+          ))}
+        </nav>
 
-      if (onSaveConfig && config) {
-        onSaveConfig({
-          ...config,
-          shopName: shopName.trim(),
-          ownerName: fullName.trim(),
-          phone: phone.trim(),
-        });
-      }
-
-      setErrorMessage("");
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
-    } catch (error) {
-      console.error("Could not update the authenticated profile:", error);
-      setErrorMessage(`Profile update failed: ${error.message}`);
-    }
-  };
-
-  const initials = (fullName || "Cashier")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-  const modalContent = (
-    <div className="modal-backdrop animate-fade" onClick={onClose}>
-      <div
-        className="profile-modal-container animate-scale-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Top Header */}
-        <div className="profile-modal-header">
-          <div className="profile-modal-title-row">
-            <div className="profile-header-avatar">
-              <span>{initials}</span>
-            </div>
-            <div className="profile-header-titles">
-              <h2 className="profile-user-fullname">{fullName || "Cashier"}</h2>
-              <span className="profile-user-role-badge">
-                <span>{role === "cashier" ? "Cashier (ገንዘብ ተቀባይ)" : "Owner (ባለቤት)"}</span>
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="btn-modal-close"
-            onClick={onClose}
-            title="Close Profile (Esc)"
-          >
-            ×
-          </button>
-        </div>
-
-        {/* Modal Tab Switcher */}
-        <div className="profile-tab-switcher">
-          <button
-            type="button"
-            className={`profile-tab-btn ${activeTab === "profile" ? "active" : ""}`}
-            onClick={() => {
-              soundFX.playPop();
-              setActiveTab("profile");
-            }}
-          >
-            <span>Cashier Profile (መገለጫ)</span>
-          </button>
-
-          <button
-            type="button"
-            className={`profile-tab-btn ${activeTab === "settings" ? "active" : ""}`}
-            onClick={() => {
-              soundFX.playPop();
-              setActiveTab("settings");
-            }}
-          >
-            <span>Store & POS Settings (ማስተካከያ)</span>
-          </button>
-        </div>
-
-        {/* Modal Content Body */}
-        <div className="profile-modal-body">
-          {activeTab === "profile" && (
-            <div className="profile-tab-pane animate-fade">
-              {savedSuccess && (
-                <div className="profile-alert-ok">
-                  <span>Profile updated successfully! ማስተካከያው ተቀምጧል።</span>
-                </div>
-              )}
-              {errorMessage && (
-                <div className="auth-alert-box alert-error" role="alert">
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleSaveProfile} className="profile-form">
-                <div className="profile-form-grid">
-                  <div className="profile-field">
-                    <label className="profile-label">Full Name (ሙሉ ስም)</label>
-                    <div className="profile-input-wrap">
-                      <input
-                        type="text"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Getachew Abebe"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="profile-field">
-                    <label className="profile-label">Phone Number (ስልክ)</label>
-                    <div className="profile-input-wrap">
-                      <input
-                        type="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+251 91 100 0000"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="profile-field">
-                    <label className="profile-label">Store / Shop Name (የሱቁ ስም)</label>
-                    <div className="profile-input-wrap">
-                      <input
-                        type="text"
-                        value={shopName}
-                        onChange={(e) => setShopName(e.target.value)}
-                        placeholder="e.g. Hemen Liquid Soap"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                </div>
-
-                <div className="profile-form-actions">
-                  <button type="submit" className="btn-save-profile">
-                    <span>Save Profile Changes</span>
-                  </button>
-                </div>
-              </form>
-
-              {/* Account Management & Logout Area */}
-              <div className="profile-danger-zone">
-                <div className="danger-zone-text">
-                  <strong>Session & Access Control</strong>
-                  <span>Sign out of this counter terminal or switch cashier accounts.</span>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn-profile-logout"
-                  onClick={() => {
-                    soundFX.playPop();
-                    onLogout();
-                  }}
-                  title="Sign out of Sukie POS"
-                >
-                  <span>Sign Out / Lock Terminal</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "settings" && (
-            <div className="profile-tab-pane animate-fade">
-              <div className="profile-settings-embed">
-                <SettingsView
-                  config={config}
-                  shopId={currentUser?.shopId}
-                  onSaveConfig={onSaveConfig}
-                  onResetDefaults={onResetDefaults}
-                  onImportData={onImportData}
-                  onClearTransactionsOnly={onClearTransactionsOnly}
-                />
-              </div>
-            </div>
+        <div className="acct-pane" key={section}>
+          {section === "profile" ? (
+            <ProfileSection
+              currentUser={currentUser}
+              config={config}
+              onUpdateUser={onUpdateUser}
+              onLogout={onLogout}
+            />
+          ) : (
+            <SettingsView
+              section={section}
+              config={config}
+              shopId={currentUser?.shopId}
+              onSaveConfig={onSaveConfig}
+              onResetDefaults={onResetDefaults}
+              onImportData={onImportData}
+              onClearTransactionsOnly={onClearTransactionsOnly}
+            />
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
-
-  return typeof document !== "undefined"
-    ? createPortal(modalContent, document.body)
-    : modalContent;
 }

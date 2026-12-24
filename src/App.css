@@ -7,7 +7,6 @@
 @import "./styles/forms.css";
 @import "./styles/modals.css";
 @import "./styles/register.css";
-@import "./styles/legacy.css";
 @import "./styles/pages.css";
 @import "./styles/inventory.css";
 @import "./styles/expenses.css";
@@ -15,9 +14,6 @@
 @import "./styles/settings.css";
 @import "./styles/receipt.css";
 @import "./styles/dashboard-home.css";
-@import "./styles/dashboard.css";
-@import "./styles/dashboard-widgets.css";
 @import "./styles/toast.css";
 @import "./styles/auth.css";
-@import "./styles/profile.css";
 @import "./styles/debts.css";

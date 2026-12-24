@@ -1,16 +1,27 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  formatEthiopianDate,
-  formatEthiopianTime,
-} from "../utils/ethiopianDate";
+import { Check, Copy, MessageSquare, Printer, Send, Share2, X } from "lucide-react";
+import { formatEthiopianDate } from "../utils/ethiopianDate";
+import { formatShopTime } from "../services/formatters";
 import PaymentQRCode from "./common/PaymentQRCode";
+
+const money = (value) =>
+  (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Receipt dates follow the shop's calendar and the "receipt date style" setting.
+function receiptDate(value, config) {
+  if (!value) return "";
+  if (config.calendarSystem === "gregorian") {
+    return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  return formatEthiopianDate(value, config.calendarStyle || "amharic");
+}
 
 export default function ReceiptModal({ receipt, config = {}, onClose }) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!receipt) return;
+    if (!receipt) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onClose();
     };
@@ -25,266 +36,203 @@ export default function ReceiptModal({ receipt, config = {}, onClose }) {
 
   if (!receipt) return null;
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const currency = config.currency || "ETB";
+  const shopName = config.shopName || "Sukie Liquid Soap";
+  const isCredit = receipt.paymentMethod === "Credit";
+  const items = receipt.items || [];
+  const totalLiters = items.reduce((sum, item) => sum + (Number(item.liters) || 0), 0) || receipt.totalLiters || 0;
+  const subtotal = receipt.subtotal ?? receipt.total;
+  const dateText = receiptDate(receipt.date, config);
+  const timeText = formatShopTime(receipt.date);
+  const dueText = receipt.creditDueDate ? receiptDate(`${String(receipt.creditDueDate).slice(0, 10)}T00:00:00`, config) : "Within 7 days";
+  const hasPhone = receipt.customerPhone && receipt.customerPhone !== "N/A";
 
-  const totalLiters =
-    receipt.items?.reduce((acc, item) => acc + (item.liters || 0), 0) || receipt.totalLiters || 0;
+  const receiptText = [
+    `${shopName} · Receipt ${receipt.id}`,
+    `${dateText} ${timeText}`,
+    `Customer: ${receipt.customerName || "Walk-in customer"}`,
+    ...items.map((i) => `- ${i.liters} L ${i.name}: ${money(i.totalPrice)} ${currency}`),
+    receipt.discount > 0 ? `Discount: -${money(receipt.discount)} ${currency}` : null,
+    `Total: ${money(receipt.total)} ${currency} (${receipt.paymentMethod})`,
+    receipt.cashTendered != null ? `Cash: ${money(receipt.cashTendered)} · Change: ${money(receipt.changeDue)}` : null,
+    isCredit ? `On credit, due ${dueText}` : null,
+    config.receiptFooter || "Thank you!",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  const ethDateFormatted = `${formatEthiopianDate(receipt.date, "medium")} ${formatEthiopianTime(receipt.date, false)}`;
-  const creditDueFormatted = receipt.creditDueDate
-    ? formatEthiopianDate(receipt.creditDueDate, "medium") || receipt.creditDueDate
-    : "Within 7 Days (በ7 ቀናት ውስጥ)";
-
-  const buildReceiptText = () =>
-    [
-      `${config.shopName || "SUKIE ሱቄ"} Receipt #${receipt.id}`,
-      `Date (ቀን): ${ethDateFormatted} (${new Date(receipt.date).toLocaleDateString()})`,
-      `Customer: ${receipt.customerName || "Customer"}`,
-      `Items:`,
-      ...(receipt.items?.map((i) => ` - ${i.liters}L ${i.name}: ${i.totalPrice} ${config.currency}`) || []),
-      `Total: ${receipt.total} ${config.currency} (${receipt.paymentMethod})`,
-      receipt.cashTendered ? `Cash Received: ${receipt.cashTendered} ${config.currency} | Change: ${receipt.changeDue || 0} ${config.currency}` : null,
-      receipt.paymentMethod === "Credit" ? `Store Credit Due: ${creditDueFormatted}` : null,
-      config.receiptFooter || "Thank you!",
-    ].filter(Boolean).join("\n");
-
-  const handleCopyText = () => {
-    navigator.clipboard.writeText(buildReceiptText()).then(() => {
+  const copyText = () => {
+    navigator.clipboard?.writeText(receiptText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
   };
 
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const handleNativeShare = async () => {
+  const nativeShare = async () => {
     try {
-      await navigator.share({ title: `Receipt ${receipt.id}`, text: buildReceiptText() });
+      await navigator.share({ title: `Receipt ${receipt.id}`, text: receiptText });
     } catch (error) {
-      if (error?.name !== "AbortError") handleCopyText();
+      if (error?.name !== "AbortError") copyText();
     }
   };
 
-  const customerPhone = (receipt.customerPhone || "").replace(/[^\d+]/g, "");
-  const hasCustomerPhone = customerPhone.replace(/\D/g, "").length >= 9;
-  const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(" ")}&text=${encodeURIComponent(buildReceiptText())}`;
-  const smsShareUrl = `sms:${hasCustomerPhone ? customerPhone : ""}?body=${encodeURIComponent(buildReceiptText())}`;
+  const phoneDigits = (receipt.customerPhone || "").replace(/[^\d+]/g, "");
+  const smsTo = phoneDigits.replace(/\D/g, "").length >= 9 ? phoneDigits : "";
+  const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(" ")}&text=${encodeURIComponent(receiptText)}`;
+  const smsUrl = `sms:${smsTo}?body=${encodeURIComponent(receiptText)}`;
 
-  const modalContent = (
-    <div className="receipt-modal-backdrop animate-fade" onClick={onClose}>
-      <div
-        className="receipt-modal-dialog animate-pop"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Controls (Hidden in print) */}
-        <div className="no-print receipt-modal-actions-bar">
-          <button className="btn-print-receipt" onClick={handlePrint}>
-            <span>Print Receipt</span>
+  const content = (
+    <div className="receipt-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="receipt-modal-dialog" role="dialog" aria-modal="true" aria-label={`Receipt ${receipt.id}`}>
+        <div className="rc-paper-wrap">
+          <div className="receipt-paper receipt-container">
+            <header className="rc-head">
+              <h2>{shopName}</h2>
+              {config.tagline && <p>{config.tagline}</p>}
+              {(config.address || config.phone) && (
+                <p className="rc-contact">{[config.address, config.phone].filter(Boolean).join(" · ")}</p>
+              )}
+            </header>
+
+            <dl className="rc-meta">
+              <div>
+                <dt>Receipt</dt>
+                <dd>{receipt.id}</dd>
+              </div>
+              <div>
+                <dt>Date</dt>
+                <dd>
+                  {dateText} · {timeText}
+                </dd>
+              </div>
+              <div>
+                <dt>Cashier</dt>
+                <dd>{config.ownerName || "Staff"}</dd>
+              </div>
+              <div>
+                <dt>Customer</dt>
+                <dd>{receipt.customerName || "Walk-in customer"}</dd>
+              </div>
+              {hasPhone && (
+                <div>
+                  <dt>Phone</dt>
+                  <dd>{receipt.customerPhone}</dd>
+                </div>
+              )}
+            </dl>
+
+            <table className="rc-items">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th className="num">Qty</th>
+                  <th className="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item, index) => (
+                  <tr key={`${item.productId}-${index}`}>
+                    <td>
+                      {item.name}
+                      <span>
+                        {money(item.pricePerLiter)} / L{item.scent ? ` · ${item.scent}` : ""}
+                      </span>
+                    </td>
+                    <td className="num">{Number(item.liters).toFixed(1)} L</td>
+                    <td className="num">{money(item.totalPrice)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <dl className="rc-totals">
+              <div>
+                <dt>Subtotal · {Number(totalLiters).toFixed(1)} L</dt>
+                <dd>{money(subtotal)}</dd>
+              </div>
+              {receipt.discount > 0 && (
+                <div>
+                  <dt>Discount</dt>
+                  <dd>−{money(receipt.discount)}</dd>
+                </div>
+              )}
+              <div className="rc-grand">
+                <dt>Total {currency}</dt>
+                <dd>{money(receipt.total)}</dd>
+              </div>
+              <div>
+                <dt>Paid with</dt>
+                <dd>{receipt.paymentMethod}</dd>
+              </div>
+              {receipt.cashTendered != null && (
+                <>
+                  <div>
+                    <dt>Cash received</dt>
+                    <dd>{money(receipt.cashTendered)}</dd>
+                  </div>
+                  <div>
+                    <dt>Change</dt>
+                    <dd>{money(receipt.changeDue)}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+
+            <div className={`rc-stamp${isCredit ? " is-credit" : ""}`}>{isCredit ? `On credit · due ${dueText}` : "Paid"}</div>
+
+            <footer className="rc-foot">
+              <p>{config.receiptFooter || "Thank you for shopping with us!"}</p>
+              <PaymentQRCode
+                receiptId={receipt.id}
+                totalAmount={receipt.total}
+                paymentMethod={receipt.paymentMethod || "Telebirr"}
+                accountPhone={config.phone || "+251911000000"}
+                shopName={shopName}
+                currency={currency}
+              />
+            </footer>
+          </div>
+        </div>
+
+        <aside className="receipt-modal-actions-bar">
+          <div className="rc-side-head">
+            <div>
+              <span>Receipt</span>
+              <strong>
+                {money(receipt.total)} <small>{currency}</small>
+              </strong>
+            </div>
+            <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+              <X size={18} />
+            </button>
+          </div>
+          <span className={`ui-badge ${isCredit ? "ui-badge--amber" : "ui-badge--emerald"} rc-side-badge`}>
+            {isCredit ? "On credit" : `Paid · ${receipt.paymentMethod}`}
+          </span>
+
+          <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={() => window.print()}>
+            <Printer size={17} /> Print receipt
           </button>
+          <span className="rc-side-label">Send to customer</span>
           {canNativeShare && (
-            <button className="btn-secondary" onClick={handleNativeShare} title="Share receipt (Telegram, WhatsApp, SMS…)">
-              <span>Share</span>
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={nativeShare}>
+              <Share2 size={16} /> Share…
             </button>
           )}
-          <a className="btn-secondary" href={telegramShareUrl} target="_blank" rel="noopener noreferrer" title="Send receipt via Telegram">
-            <span>Telegram</span>
+          <a className="ui-btn ui-btn--secondary ui-btn--block" href={telegramUrl} target="_blank" rel="noopener noreferrer">
+            <Send size={16} /> Telegram
           </a>
-          <a className="btn-secondary" href={smsShareUrl} title={hasCustomerPhone ? `Send receipt by SMS to ${customerPhone}` : "Send receipt by SMS"}>
-            <span>SMS</span>
+          <a className="ui-btn ui-btn--secondary ui-btn--block" href={smsUrl}>
+            <MessageSquare size={16} /> SMS{smsTo ? ` to ${receipt.customerPhone}` : ""}
           </a>
-          <button className="btn-secondary" onClick={handleCopyText} title="Copy Receipt for SMS/WhatsApp">
-            <span>{copied ? "Copied!" : "Copy Text"}</span>
+          <button type="button" className="ui-btn ui-btn--secondary ui-btn--block" onClick={copyText}>
+            {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy as text"}
           </button>
-          <button className="btn-close-receipt" onClick={onClose} title="Close">
-            <span>×</span>
-          </button>
-        </div>
-
-        {/* Realistic POS Thermal Receipt Paper */}
-        <div className="receipt-paper receipt-container">
-          {/* Header */}
-          <div className="receipt-header">
-            <h2 className="receipt-shop-title">{config.shopName || "SUKIE | ሱቄ"}</h2>
-            <p className="receipt-tagline">{config.tagline || "Quality Detergents & Cleansers"}</p>
-            <div className="receipt-contact-info">
-              {config.address && (
-                <div className="contact-line">
-                  {config.address}
-                </div>
-              )}
-              {config.phone && (
-                <div className="contact-line">
-                  {config.phone}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="receipt-divider-dashed"></div>
-
-          {/* Receipt Info */}
-          <div className="receipt-meta">
-            <div className="meta-row">
-              <span className="meta-label">Receipt #:</span>
-              <strong className="meta-val">{receipt.id}</strong>
-            </div>
-            <div className="meta-row">
-              <span className="meta-label">Date (ቀን):</span>
-              <strong className="meta-val">{formatEthiopianDate(receipt.date, "medium")}</strong>
-            </div>
-            <div className="meta-row">
-              <span className="meta-label">Time (ሰዓት):</span>
-              <span className="meta-val">
-                {formatEthiopianTime(receipt.date, false)}
-                <span style={{ fontSize: "0.74rem", color: "#64748b", marginLeft: "6px" }}>
-                  ({new Date(receipt.date).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })})
-                </span>
-              </span>
-            </div>
-            <div className="meta-row">
-              <span className="meta-label">Cashier:</span>
-              <span className="meta-val">{config.ownerName || "Staff"}</span>
-            </div>
-            <div className="meta-row">
-              <span className="meta-label">Customer:</span>
-              <strong className="meta-val">{receipt.customerName || "Walk-in Customer"}</strong>
-            </div>
-            {receipt.customerPhone && receipt.customerPhone !== "N/A" && (
-              <div className="meta-row">
-                <span className="meta-label">Phone:</span>
-                <span className="meta-val">{receipt.customerPhone}</span>
-              </div>
-            )}
-            <div className="meta-row">
-              <span className="meta-label">Payment:</span>
-              <span className="receipt-badge-method">{receipt.paymentMethod}</span>
-            </div>
-          </div>
-
-          <div className="receipt-divider-dashed"></div>
-
-          {/* Items Table */}
-          <div className="receipt-items-table">
-            <div className="receipt-item-header">
-              <span className="col-desc">Soap Item</span>
-              <span className="col-qty">Liters</span>
-              <span className="col-rate">Price / L</span>
-              <span className="col-total">Total</span>
-            </div>
-            <div className="receipt-divider-solid"></div>
-
-            {receipt.items?.map((item, index) => (
-              <div key={index} className="receipt-item-row">
-                <div className="item-name-block">
-                  <span className="item-name">{item.name}</span>
-                  {item.scent && <span className="item-scent-micro">({item.scent})</span>}
-                </div>
-                <span className="item-qty">{item.liters.toFixed(1)} L</span>
-                <span className="item-rate">{item.pricePerLiter}</span>
-                <span className="item-line-total">{item.totalPrice.toFixed(2)}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="receipt-divider-solid"></div>
-
-          {/* Totals */}
-          <div className="receipt-totals">
-            <div className="receipt-total-line">
-              <span>Total Volume Dispensed:</span>
-              <strong>{totalLiters.toFixed(1)} Liters</strong>
-            </div>
-            <div className="receipt-total-line">
-              <span>Subtotal:</span>
-              <span>
-                {receipt.subtotal ? receipt.subtotal.toFixed(2) : receipt.total.toFixed(2)}{" "}
-                {config.currency}
-              </span>
-            </div>
-            {receipt.discount > 0 && (
-              <div className="receipt-total-line text-emerald">
-                <span>Discount:</span>
-                <span>
-                  -{receipt.discount.toFixed(2)} {config.currency}
-                </span>
-              </div>
-            )}
-
-            {/* Authentic Rubber Stamp Watermark */}
-            <div className="receipt-stamp-container">
-              {receipt.paymentMethod === "Credit" ? (
-                <div className="receipt-stamp-watermark stamp-credit">
-                  <span>STORE CREDIT • ዕዳ</span>
-                </div>
-              ) : (
-                <div className="receipt-stamp-watermark stamp-paid">
-                  <span>PAID • ተከፍሏል</span>
-                </div>
-              )}
-            </div>
-
-            <div className="receipt-total-line grand-total">
-              <span>TOTAL PAID / DUE:</span>
-              <span>
-                {receipt.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
-                {config.currency}
-              </span>
-            </div>
-
-            {receipt.cashTendered != null && (
-              <>
-                <div className="receipt-total-line text-subtle">
-                  <span>Cash Received (ጥሬ ገንዘብ):</span>
-                  <span>
-                    {Number(receipt.cashTendered).toFixed(2)} {config.currency}
-                  </span>
-                </div>
-                <div className="receipt-total-line text-emerald font-semibold">
-                  <span>Change Given (መልስ):</span>
-                  <span>
-                    {Number(receipt.changeDue || 0).toFixed(2)} {config.currency}
-                  </span>
-                </div>
-              </>
-            )}
-
-            {/* Credit Notice if unpaid */}
-            {receipt.paymentMethod === "Credit" && (
-              <div className="receipt-credit-alert">
-                <strong>*** SOLD ON STORE CREDIT (ዕዳ) ***</strong>
-                <p>
-                  Promised Repayment Due: <strong>{creditDueFormatted}</strong>
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="receipt-divider-dashed"></div>
-
-          {/* Footer & Barcode */}
-          <div className="receipt-footer">
-            <p className="receipt-thanks">
-              {config.receiptFooter || "Thank you for shopping with us! አመሰግናለሁ!"}
-            </p>
-            {/* Dynamic Scannable Payment & Verification QR Code */}
-            <PaymentQRCode
-              receiptId={receipt.id}
-              totalAmount={receipt.total}
-              paymentMethod={receipt.paymentMethod || "Telebirr"}
-              accountPhone={config.phone || "+251911000000"}
-              shopName={config.shopName || "SUKIE | ሱቄ"}
-              currency={config.currency || "ETB"}
-            />
-
-            <span className="receipt-id-sub">TXN #{receipt.id}</span>
-          </div>
-        </div>
+        </aside>
       </div>
     </div>
   );
 
-  return typeof document !== "undefined"
-    ? createPortal(modalContent, document.body)
-    : modalContent;
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 }

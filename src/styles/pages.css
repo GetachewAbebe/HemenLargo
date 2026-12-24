@@ -81,6 +81,16 @@
 }
 
 @media (max-width: 720px) {
+  .sh-toolbar .rg-segment {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sh-toolbar .rg-segment button {
+    flex: 0 0 auto;
+  }
+
   .pg-toolbar-end {
     margin-left: 0;
     width: 100%;

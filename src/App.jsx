@@ -54,8 +54,9 @@ const DebtsView = lazyWithReload(() => import("./components/DebtsView"));
 
 function ViewLoader() {
   return (
-    <div className="view-content-wrapper animate-fade" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "350px", color: "var(--primary)" }}>
-      <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "#64748b" }}>Loading View...</span>
+    <div className="view-loader" role="status">
+      <span className="app-loading-spinner" aria-hidden="true" />
+      <span className="sr-only">Loading…</span>
     </div>
   );
 }
@@ -66,13 +67,10 @@ function AppContent() {
     setActiveTab,
     config,
     sales,
-    expenses,
     toast,
     activeReceipt,
     setActiveReceipt,
     handleVoidSale,
-    handleAddExpense,
-    handleDeleteExpense,
     handleSaveConfig,
     handleResetDefaults,
     handleClearTransactionsOnly,
@@ -181,16 +179,18 @@ function AppContent() {
 
   if (!config) {
     return (
-      <div className="app-loading-screen">
-        <h2>Loading Sukie Shop...</h2>
+      <div className="app-loading-screen" role="status">
+        <span className="app-loading-spinner" aria-hidden="true" />
+        <p>Loading your shop…</p>
       </div>
     );
   }
 
   if (authLoading) {
     return (
-      <div className="app-loading-screen">
-        <h2>Checking secure sign-in...</h2>
+      <div className="app-loading-screen" role="status">
+        <span className="app-loading-spinner" aria-hidden="true" />
+        <p>Checking your sign-in…</p>
       </div>
     );
   }
@@ -244,13 +244,7 @@ function AppContent() {
             )}
             {activeTab === "inventory" && <InventoryView />}
             {activeTab === "expenses" && (
-              <ExpensesView
-                expenses={expenses}
-                config={config}
-                currency={config.currency}
-                onAddExpense={handleAddExpense}
-                onDeleteExpense={handleDeleteExpense}
-              />
+<ExpensesView />
             )}
             {activeTab === "debts" && <DebtsView />}
           </Suspense>

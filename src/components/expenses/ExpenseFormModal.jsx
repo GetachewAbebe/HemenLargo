@@ -28,6 +28,25 @@ const toNumber = (value) => {
   return Number.isFinite(n) ? n : null;
 };
 
+// Kept outside the component: builds the saved record when the form is submitted.
+function buildExpense(form, { amount, liters, rate, currency }) {
+  const hasCalc = form.category === "Chemical" && liters > 0 && rate > 0;
+  const calcNote = hasCalc ? `${liters} L @ ${rate.toFixed(2)} ${currency}/L` : "";
+  const notes = form.notes.trim();
+  return {
+    id: createRecordId("exp"),
+    date: new Date().toISOString(),
+    title: form.title.trim(),
+    category: form.category,
+    amount,
+    paymentMethod: form.paymentMethod,
+    litersBought: hasCalc ? liters : null,
+    pricePerLiter: hasCalc ? rate : null,
+    unit: "L",
+    notes: hasCalc && !notes.includes(calcNote) ? [calcNote, notes].filter(Boolean).join(" · ") : notes,
+  };
+}
+
 export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) {
   const [form, setForm] = useState(EMPTY);
   const isChemical = form.category === "Chemical";
@@ -59,22 +78,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) 
   const submit = (event) => {
     event.preventDefault();
     if (!form.title.trim() || !(amount > 0)) return;
-    const hasCalc = isChemical && liters > 0 && rate > 0;
-    const calcNote = hasCalc ? `${liters} L @ ${rate.toFixed(2)} ${currency}/L` : "";
-    const notes = form.notes.trim();
-
-    onSave({
-      id: createRecordId("exp"),
-      date: new Date().toISOString(),
-      title: form.title.trim(),
-      category: form.category,
-      amount,
-      paymentMethod: form.paymentMethod,
-      litersBought: hasCalc ? liters : null,
-      pricePerLiter: hasCalc ? rate : null,
-      unit: "L",
-      notes: hasCalc && !notes.includes(calcNote) ? [calcNote, notes].filter(Boolean).join(" · ") : notes,
-    });
+    onSave(buildExpense(form, { amount, liters, rate, currency }));
     close();
   };
 

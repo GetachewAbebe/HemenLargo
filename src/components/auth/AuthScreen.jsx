@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import AuthBrandPanel from "./AuthBrandPanel";
 import { soundFX } from "../../utils/audio";
 import { loginUser, registerUser, requestPasswordReset } from "../../services/authService";
 import { exportLegacyLocalDataAsJSON } from "../../utils/storage";
@@ -83,36 +85,40 @@ export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liq
 
   return (
     <div className="auth-viewport-wrapper">
-      <div className="auth-ambient-glow glow-teal"></div>
-      <div className="auth-ambient-glow glow-blue"></div>
+      <AuthBrandPanel />
 
       <div className="auth-card-container animate-fade">
         <div className="auth-brand-block">
-          <div className="auth-icon-avatar">
-            <span className="auth-avatar-text">S</span>
-          </div>
-          <h1 className="auth-brand-title">SUKIE | ሱቄ</h1>
+          <h1 className="auth-brand-title">
+            {mode === "login" ? "Welcome back" : mode === "forgot" ? "Reset your password" : "Create your shop"}
+          </h1>
           <p className="auth-brand-subtitle">
-            Smart Liquid Soap Counter &amp; Operations • የፈሳሽ ሳሙና እና በረኪና መሸጫና መቆጣጠሪያ
+            {mode === "login"
+              ? "Sign in to open the register."
+              : mode === "forgot"
+                ? "We'll email you a link to choose a new one."
+                : "One account for the owner. Add cashiers later."}
           </p>
         </div>
 
+        {mode !== "forgot" && (
         <div className="auth-mode-dock">
           <button
             type="button"
             className={`auth-dock-btn ${mode === "login" ? "dock-active" : ""}`}
             onClick={() => handleTabSwitch("login")}
           >
-            <span>Sign In (ግባ)</span>
+            Sign in
           </button>
           <button
             type="button"
             className={`auth-dock-btn ${mode === "register" ? "dock-active" : ""}`}
             onClick={() => handleTabSwitch("register")}
           >
-            <span>Register (ተመዝገብ)</span>
+            Create account
           </button>
         </div>
+        )}
 
         {(errorMessage || authError) && (
           <div className="auth-alert-box alert-error animate-fade" role="alert">
@@ -129,7 +135,7 @@ export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liq
           {mode === "register" && (
             <>
               <div className="auth-field-group">
-                <label className="auth-field-label" htmlFor="auth-full-name">Full Name (ሙሉ ስም)</label>
+                <label className="auth-field-label" htmlFor="auth-full-name">Your name</label>
                 <input
                   id="auth-full-name"
                   type="text"
@@ -141,7 +147,7 @@ export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liq
                 />
               </div>
               <div className="auth-field-group">
-                <label className="auth-field-label" htmlFor="auth-shop-name">Shop / Store Name (የሱቁ ስም)</label>
+                <label className="auth-field-label" htmlFor="auth-shop-name">Shop name</label>
                 <input
                   id="auth-shop-name"
                   type="text"
@@ -153,7 +159,7 @@ export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liq
                 />
               </div>
               <div className="auth-field-group">
-                <label className="auth-field-label" htmlFor="auth-phone">Phone Number (ስልክ ቁጥር)</label>
+                <label className="auth-field-label" htmlFor="auth-phone">Phone</label>
                 <input
                   id="auth-phone"
                   type="tel"
@@ -199,13 +205,13 @@ export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liq
                 onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
             {mode === "register" && <small>Use at least 8 characters.</small>}
             {mode === "login" && (
               <button type="button" className="auth-link-btn" onClick={() => handleTabSwitch("forgot")}>
-                Forgot password? (የይለፍ ቃል ረሱ?)
+                Forgot password?
               </button>
             )}
           </div>
@@ -220,12 +226,12 @@ export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liq
           <button type="submit" className="auth-submit-btn" disabled={isSubmitting}>
             <span>
               {isSubmitting
-                ? "Please wait..."
+                ? "Please wait…"
                 : mode === "login"
-                  ? "Access POS Counter"
+                  ? "Sign in"
                   : mode === "forgot"
-                    ? "Send Reset Link"
-                    : "Register & Launch Store POS"}
+                    ? "Send reset link"
+                    : "Create account"}
             </span>
           </button>
 
@@ -238,13 +244,14 @@ export default function AuthScreen({ onAuthSuccess, initialShopName = "Sukie Liq
 
         {backupMessage && <div className="auth-alert-box alert-success" role="status">{backupMessage}</div>}
         <button type="button" className="auth-demo-pill" onClick={handleLegacyBackup}>
-          Export old local data before signing in
+          Download data saved on this device before the cloud update
         </button>
 
         <div className="auth-footer-note">
-          <span>Authentication and shop access are managed securely by Supabase.</span>
+          <span>Your sign-in and shop data are stored securely in the cloud.</span>
         </div>
       </div>
     </div>
   );
 }
+

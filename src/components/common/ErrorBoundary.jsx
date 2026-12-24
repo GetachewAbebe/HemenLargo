@@ -40,35 +40,33 @@ export default class ErrorBoundary extends Component {
       return (
         <div className="error-boundary-screen animate-fade">
           <div className="error-boundary-card">
-            <h1 className="error-boundary-title">
-              ይቅርታ! ያልተጠበቀ ችግር አጋጥሟል (System Error)
-            </h1>
+            <h1 className="error-boundary-title">Something went wrong</h1>
             <p className="error-boundary-desc">
-              The application encountered an unexpected runtime error. Your shop records in local storage and cloud database are preserved and safe.
+              The app hit an unexpected error. Your shop records on this device and in the cloud are safe. Reloading usually fixes it.
             </p>
 
             <div className="error-boundary-actions">
               <button
                 type="button"
-                className="btn-primary"
+                className="ui-btn ui-btn--primary ui-btn--block"
                 onClick={this.handleReload}
               >
-                <span>Reload Sukie POS (እንደገና ጫን)</span>
+                Reload the app
               </button>
 
               <button
                 type="button"
-                className="btn-secondary"
+                className="ui-btn ui-btn--secondary ui-btn--block"
                 onClick={() => exportAllDataAsJSON()}
               >
-                <span>Export Emergency Data Backup (JSON)</span>
+                Download a backup first
               </button>
             </div>
 
             <div className="error-boundary-details">
               <details>
                 <summary>
-                  <span>Technical Diagnostics (የስህተት ዝርዝር)</span>
+                  <span>Technical details</span>
                 </summary>
                 <pre className="error-stack-trace">
                   {this.state.error?.toString()}
@@ -103,7 +101,7 @@ export default class ErrorBoundary extends Component {
               className="btn-safe-reset-link"
               onClick={this.handleSafeReset}
             >
-              Clear Local Storage & Start Fresh
+              Clear this device and start fresh
             </button>
           </div>
         </div>

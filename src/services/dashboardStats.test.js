@@ -28,6 +28,14 @@ describe("getPeriodRange", () => {
     expect(r.start).toEqual(new Date(2026, 11, 24));
     expect(r.prevStart).toEqual(new Date(2026, 11, 23));
     expect(r.prevEnd.getHours()).toBe(15);
+    expect(r.prevEnd.getMinutes()).toBe(30);
+  });
+
+  it("keeps counting records made after the last clock tick", () => {
+    const r = getPeriodRange("today", now);
+    const later = new Date(2026, 11, 24, 15, 31);
+    expect(filterByWindow([{ date: later.toISOString() }], r.start, r.end)).toHaveLength(1);
+    expect(r.end).toEqual(new Date(2026, 11, 25));
   });
 
   it("covers the last 7 days including today", () => {

@@ -40,9 +40,9 @@ export default function PaymentQRCode({
     <div className="receipt-qr-section">
       <div className="qr-badge-title">
         {isDigital ? (
-          <span>Scan to Pay with {paymentMethod} (በስልክ ይክፈሉ)</span>
+          <span>Scan to pay with {paymentMethod}</span>
         ) : (
-          <span>Receipt Verification & QR</span>
+          <span>Receipt check code</span>
         )}
       </div>
 
@@ -63,7 +63,7 @@ export default function PaymentQRCode({
       <div className="qr-account-info">
         <span className="qr-channel-name">{paymentMethod}: <strong>{accountPhone}</strong></span>
         <span className="qr-amount-text">
-          Amount: <strong>{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} {currency}</strong>
+          Amount: <strong>{Number(totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2 })} {currency}</strong>
         </span>
       </div>
     </div>

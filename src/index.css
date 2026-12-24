@@ -271,17 +271,6 @@ input[type="number"] {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-glass);
 }
-
-.ui-card--interactive {
-  transition: box-shadow var(--transition-normal), border-color var(--transition-normal), transform var(--transition-normal);
-}
-
-.ui-card--interactive:hover {
-  border-color: var(--glass-border-teal);
-  box-shadow: var(--shadow-glass-hover);
-  transform: translateY(-2px);
-}
-
 .ui-badge {
   display: inline-flex;
   align-items: center;
@@ -302,32 +291,6 @@ input[type="number"] {
 .ui-badge--rose { background: var(--rose-tint); color: #be123c; }
 .ui-badge--emerald { background: var(--emerald-tint); color: #047857; }
 .ui-badge--blue { background: var(--blue-tint); color: #1d4ed8; }
-
-.ui-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 5px;
-  border: 1px solid var(--border-light);
-  border-bottom-width: 2px;
-  background: var(--bg-surface);
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--text-subtle);
-  font-family: var(--font-body);
-}
-
-.ui-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -374,11 +337,6 @@ input[type="number"] {
 .animate-pop {
   animation: popIn 0.25s var(--ease-out) both;
 }
-
-.bubble-anim {
-  animation: bubbleFloat 4s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -427,9 +385,6 @@ input[type="number"] {
     border: none !important;
     background: #ffffff !important;
     color: #000000 !important;
-  }
-  .print-only {
-    display: block !important;
   }
 }
 

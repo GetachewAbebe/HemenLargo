@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import AuthBrandPanel from "./AuthBrandPanel";
 import { completePasswordReset } from "../../services/authService";
 
 // Shown after the user opens a password-reset email link.
@@ -33,10 +35,11 @@ export default function SetNewPasswordScreen({ onDone }) {
 
   return (
     <div className="auth-viewport-wrapper">
+      <AuthBrandPanel />
       <div className="auth-card-container animate-fade">
         <div className="auth-brand-block">
-          <h1 className="auth-brand-title">Set a New Password</h1>
-          <p className="auth-brand-subtitle">አዲስ የይለፍ ቃል ያስገቡ</p>
+          <h1 className="auth-brand-title">Choose a new password</h1>
+          <p className="auth-brand-subtitle">Use at least 8 characters.</p>
         </div>
 
         {errorMessage && (
@@ -65,7 +68,7 @@ export default function SetNewPasswordScreen({ onDone }) {
                 onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
           </div>
@@ -82,7 +85,7 @@ export default function SetNewPasswordScreen({ onDone }) {
             />
           </div>
           <button type="submit" className="auth-submit-btn" disabled={isSubmitting}>
-            <span>{isSubmitting ? "Saving..." : "Save Password & Continue"}</span>
+            <span>{isSubmitting ? "Saving…" : "Save and continue"}</span>
           </button>
         </form>
       </div>

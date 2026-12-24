@@ -1,625 +1,308 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { Plus, Search, Trash2, Wallet } from "lucide-react";
+import { useApp } from "../context";
+import { useNow } from "../hooks/useNow";
+import { formatShopDate, formatShopTime } from "../services/formatters";
 import {
-  formatEthiopianDate,
-  formatEthiopianTime,
-} from "../utils/ethiopianDate";
-import { createRecordId } from "../utils/ids";
-import Modal from "./common/Modal";
+  PERIODS,
+  filterByWindow,
+  getPeriodRange,
+} from "../services/dashboardStats";
+import ExpenseFormModal from "./expenses/ExpenseFormModal";
+import {
+  EXPENSE_CATEGORIES,
+  categoryInfo,
+  normalizeExpenseCategory,
+} from "./expenses/expenseCategories";
 
-export default function ExpensesView({
-  expenses = [],
-  currency = "ETB",
-  onAddExpense,
-  onDeleteExpense,
-}) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [todayEthFormatted] = useState(() => formatEthiopianDate(new Date(), "full"));
+const EMPTY_ARR = [];
+const OTHER = { id: "Other", label: "Other", color: "#94a3b8" };
+const MAIN_IDS = new Set(EXPENSE_CATEGORIES.map((c) => c.id));
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
-  // 3 Primary Expense Categories requested
-  const categories = [
-    "Chemical",
-    "Salary",
-    "Rent",
-  ];
-
-  const initialExpenseState = {
-    title: "",
-    category: "Chemical",
-    litersBought: "",
-    pricePerLiter: "",
-    unit: "L",
-    amount: "",
-    isUnitPricing: true,
-    paymentMethod: "Telebirr",
-    notes: "",
-  };
-
-  const [newExpense, setNewExpense] = useState(initialExpenseState);
-
-  // Calculations
-  const totalExpenses = expenses.reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-  
-  const chemicalTotal = expenses
-    .filter((e) => e.category === "Chemical" || e.category === "Raw Materials & Chemicals")
-    .reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-
-  const totalChemicalLiters = expenses
-    .filter((e) => (e.category === "Chemical" || e.category === "Raw Materials & Chemicals") && e.litersBought)
-    .reduce((acc, e) => acc + (parseFloat(e.litersBought) || 0), 0);
-
-  const salaryTotal = expenses
-    .filter((e) => e.category === "Salary" || e.category === "Labor & Wages")
-    .reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-
-  const rentTotal = expenses
-    .filter((e) => e.category === "Rent" || e.category === "Shop Rent")
-    .reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-
-  const filteredExpenses = expenses.filter((e) => {
-    if (categoryFilter !== "all") {
-      if (categoryFilter === "Chemical") {
-        if (e.category !== "Chemical" && e.category !== "Raw Materials & Chemicals") return false;
-      } else if (categoryFilter === "Salary") {
-        if (e.category !== "Salary" && e.category !== "Labor & Wages") return false;
-      } else if (categoryFilter === "Rent") {
-        if (e.category !== "Rent" && e.category !== "Shop Rent") return false;
-      } else if (e.category !== categoryFilter) {
-        return false;
-      }
-    }
-    const q = searchQuery.toLowerCase().trim();
-    if (q) {
-      const matchTitle = e.title && e.title.toLowerCase().includes(q);
-      const matchNotes = e.notes && e.notes.toLowerCase().includes(q);
-      if (!matchTitle && !matchNotes) return false;
-    }
-    return true;
+const money = (value, digits = 2) =>
+  (Number(value) || 0).toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   });
 
-  const handleCategoryChange = (cat) => {
-    const isChemical = cat === "Chemical" || cat === "Raw Materials & Chemicals";
-    setNewExpense((prev) => ({
-      ...prev,
-      category: cat,
-      isUnitPricing: isChemical,
-    }));
-  };
+export default function ExpensesView() {
+  const context = useApp();
+  const expenses = context.expenses ?? EMPTY_ARR;
+  const config = context.config ?? {};
+  const currency = config.currency || "ETB";
+  const calendarSystem = config.calendarSystem || "ethiopian";
+  const { handleAddExpense, handleDeleteExpense, isOwner } = context;
 
-  const handleLitersChange = (val) => {
-    const liters = val;
-    const rate = newExpense.pricePerLiter;
-    let computedAmount = newExpense.amount;
+  const now = useNow(60_000);
+  const [period, setPeriod] = useState("month");
+  const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState("");
+  const [isFormOpen, setIsFormOpen] = useState(false);
 
-    if (liters !== "" && rate !== "") {
-      const lNum = parseFloat(liters);
-      const rNum = parseFloat(rate);
-      if (!isNaN(lNum) && !isNaN(rNum)) {
-        computedAmount = (lNum * rNum).toFixed(2);
-      }
-    }
+  const range = useMemo(
+    () => getPeriodRange(period, now, calendarSystem),
+    [period, now, calendarSystem],
+  );
+  const periodExpenses = useMemo(
+    () => (range ? filterByWindow(expenses, range.start, range.end) : expenses),
+    [expenses, range],
+  );
 
-    setNewExpense((prev) => ({
-      ...prev,
-      litersBought: val,
-      amount: computedAmount,
-    }));
-  };
+  const totals = useMemo(() => {
+    const byCategory = Object.fromEntries(
+      [...EXPENSE_CATEGORIES, OTHER].map((c) => [
+        c.id,
+        { amount: 0, count: 0, liters: 0 },
+      ]),
+    );
+    let total = 0;
+    periodExpenses.forEach((e) => {
+      const amount = parseFloat(e.amount) || 0;
+      total += amount;
+      const bucket =
+        byCategory[normalizeExpenseCategory(e.category)] || byCategory.Other;
+      bucket.amount += amount;
+      bucket.count += 1;
+      bucket.liters += parseFloat(e.litersBought) || 0;
+    });
+    return { total, byCategory };
+  }, [periodExpenses]);
 
-  const handlePricePerLiterChange = (val) => {
-    const rate = val;
-    const liters = newExpense.litersBought;
-    let computedAmount = newExpense.amount;
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return periodExpenses
+      .filter((e) => {
+        if (category === "all") return true;
+        const id = normalizeExpenseCategory(e.category);
+        return category === "Other" ? !MAIN_IDS.has(id) : id === category;
+      })
+      .filter(
+        (e) =>
+          !q ||
+          [e.title, e.notes, e.category].some(
+            (v) => v && String(v).toLowerCase().includes(q),
+          ),
+      )
+      .sort((a, b) => new Date(b.date) - new Date(a.date));
+  }, [periodExpenses, category, query]);
 
-    if (liters !== "" && rate !== "") {
-      const lNum = parseFloat(liters);
-      const rNum = parseFloat(rate);
-      if (!isNaN(lNum) && !isNaN(rNum)) {
-        computedAmount = (lNum * rNum).toFixed(2);
-      }
-    }
+  const periodLabel = PERIODS.find((p) => p.id === period)?.label.toLowerCase();
+  const chemical = totals.byCategory.Chemical;
 
-    setNewExpense((prev) => ({
-      ...prev,
-      pricePerLiter: val,
-      amount: computedAmount,
-    }));
-  };
-
-  const handleAmountChange = (val) => {
-    const amt = val;
-    const liters = parseFloat(newExpense.litersBought);
-    let updatedRate = newExpense.pricePerLiter;
-
-    // If chemical volume is present, sync unit rate to whole price / volume
-    if (newExpense.isUnitPricing && !isNaN(liters) && liters > 0 && amt !== "") {
-      const aNum = parseFloat(amt);
-      if (!isNaN(aNum) && aNum >= 0) {
-        updatedRate = (aNum / liters).toFixed(2);
-      }
-    }
-
-    setNewExpense((prev) => ({
-      ...prev,
-      amount: val,
-      pricePerLiter: updatedRate,
-    }));
-  };
-
-  const handleCreateExpense = (e) => {
-    e.preventDefault();
-    if (!newExpense.title.trim() || !newExpense.amount) return;
-
-    const liters = parseFloat(newExpense.litersBought);
-    const rate = parseFloat(newExpense.pricePerLiter);
-    const hasCalc = newExpense.isUnitPricing && !isNaN(liters) && liters > 0 && !isNaN(rate) && rate > 0;
-
-    let computedNotes = newExpense.notes.trim();
-    if (hasCalc) {
-      const calcSummary = `${liters} ${newExpense.unit || "L"} @ ${rate.toFixed(2)} ${currency}/${newExpense.unit || "L"}`;
-      if (!computedNotes) {
-        computedNotes = `Registered: ${calcSummary}`;
-      } else if (!computedNotes.includes(calcSummary)) {
-        computedNotes = `[${calcSummary}] ${computedNotes}`;
-      }
-    }
-
-    const expenseRecord = {
-      id: createRecordId("exp"),
-      date: new Date().toISOString(),
-      title: newExpense.title.trim(),
-      category: newExpense.category,
-      amount: parseFloat(newExpense.amount) || 0,
-      paymentMethod: newExpense.paymentMethod,
-      litersBought: hasCalc ? liters : (parseFloat(newExpense.litersBought) || null),
-      pricePerLiter: hasCalc ? rate : (parseFloat(newExpense.pricePerLiter) || null),
-      unit: newExpense.unit || "L",
-      notes: computedNotes,
-    };
-
-    onAddExpense(expenseRecord);
-    setIsAddModalOpen(false);
-    setNewExpense(initialExpenseState);
-  };
+  const stats = [
+    {
+      label: "Total spent",
+      value: money(totals.total),
+      sub: `${plural(periodExpenses.length, "expense")} · ${periodLabel}`,
+      tone: totals.total > 0 ? "loss" : undefined,
+    },
+    {
+      label: "Chemicals",
+      value: money(chemical.amount),
+      sub:
+        chemical.liters > 0
+          ? `${chemical.liters.toLocaleString("en-US")} L bought`
+          : plural(chemical.count, "purchase"),
+    },
+    {
+      label: "Salaries",
+      value: money(totals.byCategory.Salary.amount),
+      sub: plural(totals.byCategory.Salary.count, "payment"),
+    },
+    {
+      label: "Rent",
+      value: money(totals.byCategory.Rent.amount),
+      sub: plural(totals.byCategory.Rent.count, "payment"),
+    },
+  ];
 
   return (
-    <div className="expenses-layout animate-fade">
-      {/* Metrics Row - 1-to-1 matching Total, Chemical, Salary, and Rent */}
-      <div className="metrics-grid">
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">Total Shop Expenses</span>
+    <div className="pg-page animate-fade">
+      <div className="sh-stats">
+        {stats.map((stat) => (
+          <div key={stat.label} className="sh-stat ui-card">
+            <span className="sh-stat-label">{stat.label}</span>
+            <strong
+              className={`sh-stat-value${stat.tone ? ` is-${stat.tone}` : ""}`}
+            >
+              {stat.value} <small>{currency}</small>
+            </strong>
+            <span className="sh-stat-sub">{stat.sub}</span>
           </div>
-          <div className="metric-value text-rose">
-            {totalExpenses.toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
-            <span className="metric-unit">{currency}</span>
-          </div>
-          <span className="metric-sub">Total recorded operational expenses</span>
-        </div>
-
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">1. Chemical Expenses</span>
-          </div>
-          <div className="metric-value">
-            {chemicalTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
-            <span className="metric-unit">{currency}</span>
-          </div>
-          <span className="metric-sub">
-            {totalChemicalLiters > 0 ? (
-              <>
-                <strong className="text-teal-700">{totalChemicalLiters.toLocaleString()} {currency === "ETB" ? "ሊትር" : "L"}</strong> registered • Concentrates & surfactants
-              </>
-            ) : (
-              "SLS, Sulfonic, Caustic, Chlorine & Perfume"
-            )}
-          </span>
-        </div>
-
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">2. Salary Expenses</span>
-          </div>
-          <div className="metric-value">
-            {salaryTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
-            <span className="metric-unit">{currency}</span>
-          </div>
-          <span className="metric-sub">Staff wages, technician labor & salaries</span>
-        </div>
-
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">3. Shop Rent</span>
-          </div>
-          <div className="metric-value">
-            {rentTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
-            <span className="metric-unit">{currency}</span>
-          </div>
-          <span className="metric-sub">Monthly kiosk lease & shop stall rent</span>
-        </div>
+        ))}
       </div>
 
-      {/* Controls Bar */}
-      <div className="inventory-controls-bar">
-        <div className="inventory-search-wrap">
+      {totals.total > 0 && (
+        <div className="ui-card ex-split" aria-label="Spending by category">
+          <div className="ex-split-bar">
+            {[...EXPENSE_CATEGORIES, OTHER].map((c) => {
+              const share =
+                (totals.byCategory[c.id].amount / totals.total) * 100;
+              return share > 0 ? (
+                <span
+                  key={c.id}
+                  style={{ width: `${share}%`, background: c.color }}
+                  title={`${c.label} ${share.toFixed(0)}%`}
+                />
+              ) : null;
+            })}
+          </div>
+          <div className="ex-split-legend">
+            {[...EXPENSE_CATEGORIES, OTHER]
+              .filter(
+                (c) => c.id !== "Other" || totals.byCategory.Other.amount > 0,
+              )
+              .map((c) => (
+                <span key={c.id}>
+                  <i style={{ background: c.color }} aria-hidden="true" />
+                  {c.label}{" "}
+                  <strong>
+                    {(
+                      (totals.byCategory[c.id].amount / totals.total) *
+                      100
+                    ).toFixed(0)}
+                    %
+                  </strong>
+                </span>
+              ))}
+          </div>
+        </div>
+      )}
+
+      <div className="sh-toolbar">
+        <div className="rg-search sh-search">
+          <Search size={17} aria-hidden="true" />
           <input
-            type="text"
-            className="inventory-search-input"
-            placeholder="Search expenses by title or note..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            type="search"
+            placeholder="Search expenses or notes"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search expenses"
           />
         </div>
-
-        <div className="category-select-wrap">
-          <select
-            className="filter-select"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-          >
-            <option value="all">All Expense Categories</option>
-            <option value="Chemical">1. Chemical</option>
-            <option value="Salary">2. Salary</option>
-            <option value="Rent">3. Rent</option>
-          </select>
+        <div className="rg-segment" role="radiogroup" aria-label="Period">
+          {PERIODS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={period === p.id}
+              className={period === p.id ? "is-selected" : ""}
+              onClick={() => setPeriod(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
-
-        <button className="btn-secondary" onClick={() => setIsAddModalOpen(true)}>
-          <span>+ Record Expense</span>
+        <select
+          className="sh-select"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          aria-label="Category"
+        >
+          <option value="all">All categories</option>
+          {EXPENSE_CATEGORIES.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+          <option value="Other">Other</option>
+        </select>
+        <button
+          type="button"
+          className="ui-btn ui-btn--primary pg-toolbar-end"
+          onClick={() => setIsFormOpen(true)}
+        >
+          <Plus size={17} /> Record expense
         </button>
       </div>
 
-      {/* Expenses Table */}
-      <div className="table-card">
-        <div className="table-responsive">
-          <table className="data-table">
+      <div className="ui-card sh-table-card">
+        {visible.length === 0 ? (
+          <div className="pg-empty">
+            <Wallet size={28} />
+            <strong>
+              {expenses.length === 0
+                ? "No expenses recorded yet"
+                : "No expenses match"}
+            </strong>
+            <span>
+              {expenses.length === 0
+                ? "Record chemical purchases, salaries and rent to see your real profit."
+                : "Try another period, category or search."}
+            </span>
+          </div>
+        ) : (
+          <table className="sh-table">
             <thead>
               <tr>
-                <th>Expense Item</th>
-                <th>Category</th>
                 <th>Date</th>
-                <th>Payment Method</th>
-                <th>Amount</th>
-                <th>Notes</th>
-                <th>Action</th>
+                <th>Expense</th>
+                <th>Category</th>
+                <th>Paid with</th>
+                <th className="num">Amount</th>
+                {isOwner && <th aria-label="Actions" />}
               </tr>
             </thead>
             <tbody>
-              {filteredExpenses.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="table-empty-cell">
-                    No expense records found.
-                  </td>
-                </tr>
-              ) : (
-                filteredExpenses.map((exp) => {
-                  const isChem = exp.category === "Chemical" || exp.category === "Raw Materials & Chemicals";
-                  const isSal = exp.category === "Salary" || exp.category === "Labor & Wages";
-                  const isRnt = exp.category === "Rent" || exp.category === "Shop Rent";
-
-                  const tagClass = isChem ? "cat-chemical" : isSal ? "cat-salary" : "cat-rent";
-                  const displayCat = isChem ? "Chemical" : isSal ? "Salary" : isRnt ? "Rent" : exp.category;
-
-                  return (
-                    <tr key={exp.id}>
-                      <td>
-                        <div className="expense-item-info">
-                          <strong className="expense-title">{exp.title}</strong>
-                          {exp.litersBought && exp.pricePerLiter ? (
-                            <span className="expense-rate-badge" title="Registered volume and price per unit">
-                              <span>
-                                {exp.litersBought} {exp.unit || "L"} @ {Number(exp.pricePerLiter).toFixed(2)} {currency}/{exp.unit || "L"}
-                              </span>
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`table-category-tag ${tagClass}`}>
-                          {displayCat}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="date-time-cell">
-                          <span className="font-semibold text-slate-800">
-                            {formatEthiopianDate(exp.date, "medium")}
-                          </span>
-                          <span className="time-sub">
-                            {formatEthiopianTime(exp.date, false)}
-                            <span className="greg-inline-hint">
-                              {" "}• {new Date(exp.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                            </span>
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="badge-pill badge-neutral">{exp.paymentMethod}</span>
-                      </td>
-                      <td>
-                        <div>
-                          <strong className="price-tag-danger">
-                            -{parseFloat(exp.amount).toFixed(2)} {currency}
-                          </strong>
-                          {exp.litersBought && exp.pricePerLiter ? (
-                            <span className="price-sub-calc">
-                              {exp.litersBought} {exp.unit || "L"} × {Number(exp.pricePerLiter).toFixed(2)} {currency}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="expense-note-cell">{exp.notes || "—"}</span>
-                      </td>
-                      <td>
+              {visible.map((exp) => {
+                const info = categoryInfo(exp.category);
+                return (
+                  <tr key={exp.id} className="sh-row is-static">
+                    <td className="sh-time">
+                      {formatShopDate(exp.date, calendarSystem)}
+                      <span className="sh-sub">{formatShopTime(exp.date)}</span>
+                    </td>
+                    <td>
+                      <span className="sh-customer">
+                        {exp.title || "Expense"}
+                      </span>
+                      {exp.notes && (
+                        <span className="sh-sub ex-note">{exp.notes}</span>
+                      )}
+                    </td>
+                    <td>
+                      <span
+                        className={`ui-badge${info.badge ? ` ui-badge--${info.badge}` : ""}`}
+                      >
+                        {info.label}
+                      </span>
+                    </td>
+                    <td className="ex-method">{exp.paymentMethod || "Cash"}</td>
+                    <td className="num ex-amount">−{money(exp.amount)}</td>
+                    {isOwner && (
+                      <td className="sh-actions">
                         <button
-                          className="btn-action-icon delete-btn"
+                          type="button"
+                          className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
                           title="Delete expense"
+                          aria-label={`Delete ${exp.title}`}
                           onClick={() => {
-                            if (window.confirm(`Delete expense "${exp.title}"?`)) {
-                              onDeleteExpense(exp.id);
-                            }
+                            if (
+                              window.confirm(`Delete expense "${exp.title}"?`)
+                            )
+                              handleDeleteExpense(exp.id);
                           }}
                         >
-                          <span>Delete</span>
+                          <Trash2 size={15} />
                         </button>
                       </td>
-                    </tr>
-                  );
-                })
-              )}
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
+        )}
       </div>
 
-      {/* Add Expense Modal with 3 Clear Options: 1. Chemical, 2. Salary, 3. Rent */}
-      <Modal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        title="Record Shop Expense"
-        subtitle={`ቀን: ${todayEthFormatted}`}
-        maxWidth="560px"
-      >
-        <form onSubmit={handleCreateExpense} className="modal-form">
-          {/* 3 Prominent Options: 1. Chemical, 2. Salary, 3. Rent */}
-          <div className="form-group">
-            <label className="form-label">Expense Category *</label>
-            <div className="category-options-grid">
-              <button
-                type="button"
-                className={`category-pill ${newExpense.category === "Chemical" ? "selected chemical" : ""}`}
-                onClick={() => handleCategoryChange("Chemical")}
-              >
-                <span>1. Chemical</span>
-              </button>
-              <button
-                type="button"
-                className={`category-pill ${newExpense.category === "Salary" ? "selected salary" : ""}`}
-                onClick={() => handleCategoryChange("Salary")}
-              >
-                <span>2. Salary</span>
-              </button>
-              <button
-                type="button"
-                className={`category-pill ${newExpense.category === "Rent" ? "selected rent" : ""}`}
-                onClick={() => handleCategoryChange("Rent")}
-              >
-                <span>3. Rent</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">
-              {newExpense.category === "Chemical"
-                ? "Chemical Name / Description *"
-                : newExpense.category === "Salary"
-                ? "Employee / Labor Description *"
-                : "Shop / Lease Description *"}
-            </label>
-            <input
-              type="text"
-              required
-              placeholder={
-                newExpense.category === "Chemical"
-                  ? "e.g. SLES Concentrated Surfactant (50kg Drum)"
-                  : newExpense.category === "Salary"
-                  ? "e.g. Mixing Technician & Dispenser Monthly Salary"
-                  : "e.g. Monthly Kiosk / Shop Stall Lease"
-              }
-              className="form-input"
-              value={newExpense.title}
-              onChange={(e) => setNewExpense({ ...newExpense, title: e.target.value })}
-            />
-          </div>
-
-          <div className="form-group-row">
-            <div className="form-group">
-              <label className="form-label">Category</label>
-              <select
-                className="form-input"
-                value={newExpense.category}
-                onChange={(e) => handleCategoryChange(e.target.value)}
-              >
-                {categories.map((c, idx) => (
-                  <option key={c} value={c}>
-                    {idx + 1}. {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">
-                <span>Amount ({currency}) *</span>
-                {newExpense.isUnitPricing && (
-                  <span className="form-label-hint text-teal-600 font-semibold">(Whole Price)</span>
-                )}
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0.01"
-                required
-                placeholder="e.g. 3500"
-                className="form-input font-bold"
-                value={newExpense.amount}
-                onChange={(e) => handleAmountChange(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* 1. Chemical: Volume & Price Per Litre Calculator Panel */}
-          {newExpense.isUnitPricing && (
-            <div className="chemical-calc-panel animate-fade">
-
-              {/* Volume & Price Per Litre Row */}
-              <div className="form-group-row">
-                {/* Litres Bought */}
-                <div className="form-group">
-                  <label className="form-label">
-                    <span>Litres Bought (L) *</span>
-                  </label>
-                  <div className="input-with-adornment">
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.1"
-                      placeholder="e.g. 50"
-                      className="form-input"
-                      value={newExpense.litersBought}
-                      onChange={(e) => handleLitersChange(e.target.value)}
-                    />
-                    <span className="input-adornment-badge">L</span>
-                  </div>
-
-                  {/* Volume Presets */}
-                  <div className="quick-vol-chips">
-                    {[10, 20, 50, 100, 200].map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        className="quick-vol-btn"
-                        onClick={() => handleLitersChange(String(v))}
-                      >
-                        +{v}L
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Price per Litre */}
-                <div className="form-group">
-                  <label className="form-label">
-                    <span>Price per Litre ({currency}) *</span>
-                  </label>
-                  <div className="input-with-adornment">
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.01"
-                      placeholder="e.g. 70"
-                      className="form-input"
-                      value={newExpense.pricePerLiter}
-                      onChange={(e) => handlePricePerLiterChange(e.target.value)}
-                    />
-                    <span className="input-adornment-badge">{currency}/L</span>
-                  </div>
-                  <span className="form-label-hint">Rate per single litre</span>
-                </div>
-              </div>
-
-              {/* Live Whole Price Breakdown Banner */}
-              <div className="calc-result-banner">
-                <div className="calc-result-left">
-                  <div className="calc-breakdown-details">
-                    <span className="calc-formula-text">
-                      {parseFloat(newExpense.litersBought) > 0 && parseFloat(newExpense.pricePerLiter) > 0 ? (
-                        <>
-                          <strong>{newExpense.litersBought} L</strong> ×{" "}
-                          <strong>{parseFloat(newExpense.pricePerLiter).toFixed(2)} {currency}/L</strong>
-                        </>
-                      ) : (
-                        "Fill litres bought and price per litre above"
-                      )}
-                    </span>
-                    <span className="calc-formula-sub">የጠቅላላ ዋጋ ስሌት • Whole Price Formula</span>
-                  </div>
-                </div>
-
-                <div className="calc-total-badge">
-                  <span className="calc-total-label">Whole Price (ጠቅላላ)</span>
-                  <strong className="calc-total-val">
-                    {parseFloat(newExpense.amount) > 0
-                      ? `${parseFloat(newExpense.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-                      : `0.00 ${currency}`}
-                  </strong>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="form-group">
-            <label className="form-label">Paid Via</label>
-            <div className="payment-options-grid">
-              <button
-                type="button"
-                className={`payment-pill ${newExpense.paymentMethod === "Telebirr" ? "selected telebirr" : ""}`}
-                onClick={() => setNewExpense({ ...newExpense, paymentMethod: "Telebirr" })}
-              >
-                <span>Telebirr</span>
-              </button>
-              <button
-                type="button"
-                className={`payment-pill ${newExpense.paymentMethod === "Cash" ? "selected cash" : ""}`}
-                onClick={() => setNewExpense({ ...newExpense, paymentMethod: "Cash" })}
-              >
-                <span>Cash</span>
-              </button>
-              <button
-                type="button"
-                className={`payment-pill ${newExpense.paymentMethod === "CBE Birr" ? "selected cbe" : ""}`}
-                onClick={() => setNewExpense({ ...newExpense, paymentMethod: "CBE Birr" })}
-              >
-                <span>CBE / Bank</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Notes / Details</label>
-            <textarea
-              rows="2"
-              className="form-input"
-              placeholder={
-                newExpense.category === "Chemical"
-                  ? (newExpense.litersBought && newExpense.pricePerLiter
-                      ? `e.g. Supplier contact, batch receipt for ${newExpense.litersBought}${newExpense.unit || "L"} @ ${newExpense.pricePerLiter} ${currency}...`
-                      : "Optional supplier contact, batch receipt number...")
-                  : newExpense.category === "Salary"
-                  ? "Optional staff contact, monthly period, wage payment reference..."
-                  : "Optional landlord contact, shop lease number, period covered..."
-              }
-              value={newExpense.notes}
-              onChange={(e) => setNewExpense({ ...newExpense, notes: e.target.value })}
-            ></textarea>
-          </div>
-
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="btn-modal-cancel"
-              onClick={() => setIsAddModalOpen(false)}
-            >
-              Cancel
-            </button>
-            <button type="submit" className="btn-modal-submit">
-              <span>Save Expense</span>
-            </button>
-          </div>
-        </form>
-      </Modal>
+      <ExpenseFormModal
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
+        onSave={handleAddExpense}
+        currency={currency}
+      />
     </div>
   );
 }

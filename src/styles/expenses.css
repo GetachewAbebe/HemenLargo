@@ -1,264 +1,76 @@
 /* ===================================================
-   EXPENSES VIEW & CHEMICAL REGISTRATION SYSTEM
+   EXPENSES (ex-*); the list reuses the sh-table styles
    =================================================== */
 
-.expenses-layout {
+.ex-split {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  width: 100%;
+  gap: 10px;
+  padding: 14px 18px;
 }
 
-/* Chemical Rate Tag in Expenses Table */
-.expense-item-info {
+.ex-split-bar {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--bg-hover);
 }
 
-.expense-rate-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%);
-  border: 1px solid #99f6e4;
-  color: #0f766e;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  width: fit-content;
-  letter-spacing: -0.01em;
-  box-shadow: 0 1px 2px rgba(15, 118, 110, 0.06);
+.ex-split-bar span {
+  height: 100%;
+  transition: width var(--transition-smooth);
 }
 
-.expense-rate-badge svg {
-  color: #0d9488;
-  flex-shrink: 0;
-}
-
-.price-sub-calc {
-  display: block;
-  font-size: 0.72rem;
-  color: #64748b;
-  font-weight: 600;
-  margin-top: 2px;
-}
-
-/* Category Pill Selector (1. Chemical, 2. Salary, 3. Rent) */
-.category-options-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.category-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 9px 12px;
-  background: #ffffff;
-  border: 1.5px solid #cbd5e1;
-  border-radius: var(--radius-md, 8px);
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #475569;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.category-pill:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-}
-
-.category-pill.selected.chemical {
-  background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
-  border-color: #0d9488;
-  color: #0f766e;
-  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.18);
-}
-
-.category-pill.selected.salary {
-  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
-  border-color: #8b5cf6;
-  color: #6d28d9;
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.18);
-}
-
-.category-pill.selected.rent {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-  border-color: #f59e0b;
-  color: #b45309;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.18);
-}
-
-/* Table Category Tag Colors */
-.table-category-tag.cat-chemical {
-  background: #f0fdfa;
-  color: #0f766e;
-  border-color: #99f6e4;
-}
-
-.table-category-tag.cat-salary {
-  background: #f5f3ff;
-  color: #6d28d9;
-  border-color: #ddd6fe;
-}
-
-.table-category-tag.cat-rent {
-  background: #fffbeb;
-  color: #b45309;
-  border-color: #fde68a;
-}
-
-/* ---------------------------------------------------
-   Chemical Registration & Unit Pricing Calculator Panel
-   --------------------------------------------------- */
-.chemical-calc-panel {
-  background: linear-gradient(135deg, #f0fdfa 0%, #f8fafc 100%);
-  border: 1.5px solid #ccfbf1;
-  border-radius: var(--radius-lg, 12px);
-  padding: 16px 18px;
-  margin-bottom: 16px;
-  box-shadow: 0 4px 14px -3px rgba(13, 148, 136, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-/* Input with adornment */
-.input-with-adornment {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.input-with-adornment .form-input {
-  padding-right: 74px;
-}
-
-.input-adornment-badge {
-  position: absolute;
-  right: 10px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #0d9488;
-  background: #f0fdfa;
-  border: 1px solid #99f6e4;
-  padding: 2px 7px;
-  border-radius: 6px;
-  pointer-events: none;
-}
-
-/* Quick volume buttons */
-.quick-vol-chips {
+.ex-split-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 5px;
+  gap: 6px 18px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
-.quick-vol-btn {
-  border: 1px dashed #cbd5e1;
-  background: #ffffff;
-  color: #475569;
-  border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.quick-vol-btn:hover {
-  background: #f8fafc;
-  border-color: #0d9488;
-  color: #0d9488;
-}
-
-/* Live Whole Price Breakdown Banner */
-.calc-result-banner {
-  background: #ffffff;
-  border: 1.5px solid #99f6e4;
-  border-radius: var(--radius-md, 8px);
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.05);
-}
-
-.calc-result-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.calc-result-icon {
-  color: #0d9488;
-  flex-shrink: 0;
-}
-
-.calc-breakdown-details {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.calc-formula-text {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.calc-formula-sub {
-  font-size: 0.7rem;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.calc-total-badge {
-  text-align: right;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.calc-total-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #0d9488;
-  letter-spacing: 0.04em;
-}
-
-.calc-total-val {
-  font-size: 1.05rem;
-  font-weight: 900;
-  color: #0f766e;
-  letter-spacing: -0.02em;
-}
-
-/* Toggle for unit pricing in non-chemical categories */
-.btn-toggle-unit-calc {
+.ex-split-legend span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: transparent;
-  border: none;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #0d9488;
-  cursor: pointer;
-  padding: 0;
-  margin-top: 4px;
 }
 
-.btn-toggle-unit-calc:hover {
-  text-decoration: underline;
-  color: #0f766e;
+.ex-split-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.ex-split-legend strong {
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.sh-row.is-static {
+  cursor: default;
+}
+
+.ex-note {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-method {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ex-amount {
+  font-weight: 700;
+  color: var(--accent-rose);
+}
+
+.ex-amount-input {
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  font-weight: 700;
 }

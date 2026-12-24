@@ -27,24 +27,31 @@ const previousMonthStart = (start, calendarSystem) => monthStart(addDays(start, 
 
 /**
  * Current and comparison windows for a dashboard period.
- * Each window is [start, end). The comparison window covers the same elapsed
- * span (e.g. "this month so far" vs "last month up to the same day").
+ * Each window is [start, end). The current window ends at midnight tonight; the
+ * comparison window covers the same elapsed span (e.g. "this month so far" vs
+ * "last month up to the same day and time").
  * Returns null for "all".
  */
 export function getPeriodRange(period, now = new Date(), calendarSystem = "ethiopian") {
-  const end = new Date(now.getTime() + 1);
+  // The current window runs to the end of today, not to `now`: callers refresh `now`
+  // only every minute, and a sale recorded since then must still count.
+  const end = addDays(startOfDay(now), 1);
+  // The comparison window stops at the same elapsed point (time of day) as `now`.
+  const elapsedToday = now.getTime() - startOfDay(now).getTime() + 1;
   if (period === "today") {
     const start = startOfDay(now);
-    return { start, end, prevStart: addDays(start, -1), prevEnd: new Date(end.getTime() - DAY_MS) };
+    const prevStart = addDays(start, -1);
+    return { start, end, prevStart, prevEnd: new Date(prevStart.getTime() + elapsedToday) };
   }
   if (period === "week") {
     const start = addDays(startOfDay(now), -6);
-    return { start, end, prevStart: addDays(start, -7), prevEnd: new Date(end.getTime() - 7 * DAY_MS) };
+    const prevStart = addDays(start, -7);
+    return { start, end, prevStart, prevEnd: new Date(addDays(startOfDay(now), -7).getTime() + elapsedToday) };
   }
   if (period === "month") {
     const start = monthStart(now, calendarSystem);
     const prevStart = previousMonthStart(start, calendarSystem);
-    const elapsed = end.getTime() - start.getTime();
+    const elapsed = now.getTime() + 1 - start.getTime();
     return { start, end, prevStart, prevEnd: new Date(Math.min(start.getTime(), prevStart.getTime() + elapsed)) };
   }
   return null;
