@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, Droplets, Pencil, Plus, Trash2 } from "lucide-react";
+import { amharicName } from "../../utils/productName";
 
 const TANK_CAPACITY_LITERS = 600;
 
@@ -18,7 +19,6 @@ export default function ProductCard({ product, currency, onRefill, onEdit, onDel
   const marginPct = price > 0 ? (margin / price) * 100 : 0;
   const level = Math.min(100, (stock / Math.max(TANK_CAPACITY_LITERS, stock)) * 100);
   const alertAt = Math.min(100, (minAlert / Math.max(TANK_CAPACITY_LITERS, stock)) * 100);
-  const details = [product.localName, product.scent].filter(Boolean).join(" · ");
 
   let status = { label: "In stock", tone: "emerald" };
   if (isEmpty) status = { label: "Empty", tone: "rose" };
@@ -31,8 +31,8 @@ export default function ProductCard({ product, currency, onRefill, onEdit, onDel
           <Droplets size={18} />
         </span>
         <div className="inv-card-title">
-          <h3>{product.name || "Product"}</h3>
-          <span>{details || product.category || "Liquid product"}</span>
+          <h3>{amharicName(product) || "Product"}</h3>
+          {product.scent && <span>{product.scent}</span>}
         </div>
         <span className={`ui-badge ui-badge--${status.tone}`}>
           {isLow && <AlertTriangle size={11} />}
@@ -93,7 +93,7 @@ export default function ProductCard({ product, currency, onRefill, onEdit, onDel
         <button
           type="button"
           className="ui-btn ui-btn--ghost ui-btn--icon ui-btn--sm inv-card-delete"
-          aria-label={`Delete ${product.name}`}
+          aria-label={`Delete ${amharicName(product)}`}
           title="Delete product"
           onClick={() => onDelete(product)}
         >

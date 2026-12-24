@@ -2,13 +2,13 @@ import React, { useMemo, useState } from "react";
 import { Check, FlaskConical } from "lucide-react";
 import { soundFX } from "../../utils/audio";
 import { createRecordId } from "../../utils/ids";
+import { BEREKINA, LARGO, amharicName } from "../../utils/productName";
 
 const FORMULA_PRESETS = [
   {
     id: "largo",
-    match: ["largo", "ላርጎ", "soap"],
-    name: "Liquid soap",
-    localName: "Largo · multipurpose",
+    match: [LARGO],
+    name: LARGO,
     color: "#0d9488",
     defaultPricePerLiter: 60,
     costPerLiter: 35,
@@ -23,9 +23,8 @@ const FORMULA_PRESETS = [
   },
   {
     id: "barikina",
-    match: ["berekina", "barikina", "bleach", "በረኪና"],
-    name: "Bleach",
-    localName: "Berekina · chlorine",
+    match: [BEREKINA],
+    name: BEREKINA,
     color: "#0284c7",
     defaultPricePerLiter: 50,
     costPerLiter: 28,
@@ -33,20 +32,6 @@ const FORMULA_PRESETS = [
       { name: "Sodium hypochlorite", ratio: 0.10, unit: "L" },
       { name: "Soda ash (stabilizer)", ratio: 0.02, unit: "kg" },
       { name: "Treated water", ratio: 0.88, unit: "L" },
-    ],
-  },
-  {
-    id: "softener",
-    match: ["softener", "laundry"],
-    name: "Fabric softener",
-    localName: "Softener · floral",
-    color: "#8b5cf6",
-    defaultPricePerLiter: 80,
-    costPerLiter: 38,
-    ingredients: [
-      { name: "Softener flakes", ratio: 0.05, unit: "kg" },
-      { name: "Fragrance oil", ratio: 0.015, unit: "L" },
-      { name: "Purified water", ratio: 0.935, unit: "L" },
     ],
   },
 ];
@@ -73,7 +58,7 @@ const fmt = (value, digits = 0) =>
 
 const findTank = (products, formula) =>
   products.find((p) => {
-    const text = `${p.name || ""} ${p.localName || ""} ${p.category || ""}`.toLowerCase();
+    const text = `${amharicName(p)} ${p.category || ""}`.toLowerCase();
     return formula.match.some((word) => text.includes(word));
   });
 
@@ -110,7 +95,7 @@ export default function BatchProductionWidget({ products = [], currency = "ETB",
     soundFX.playCheckoutChime();
     onRestockLiters(tank.id, size, costPerLiter);
     onAddExpense?.(createProductionExpenseRecord(size, formula.name.toLowerCase(), totalCost, costPerLiter, currency));
-    setDone({ liters: size, tank: tank.name });
+    setDone({ liters: size, tank: amharicName(tank) });
   };
 
   return (
@@ -130,7 +115,6 @@ export default function BatchProductionWidget({ products = [], currency = "ETB",
                 <span className="option-card-mark" style={{ background: f.color }} />
                 <span className="option-card-text">
                   <strong>{f.name}</strong>
-                  <small>{f.localName}</small>
                 </span>
               </button>
             ))}
@@ -172,7 +156,7 @@ export default function BatchProductionWidget({ products = [], currency = "ETB",
               {!tank && <option value="">Choose a tank…</option>}
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} · {fmt(p.stockLiters, 1)} L now
+                  {amharicName(p)} · {fmt(p.stockLiters, 1)} L now
                 </option>
               ))}
             </select>
@@ -241,7 +225,7 @@ export default function BatchProductionWidget({ products = [], currency = "ETB",
           </span>
         )}
         <button type="button" className="ui-btn ui-btn--primary" disabled={!canMix} onClick={mix}>
-          <FlaskConical size={16} /> Mix {fmt(size)} L{tank ? ` into ${tank.name}` : ""}
+          <FlaskConical size={16} /> Mix {fmt(size)} L{tank ? ` into ${amharicName(tank)}` : ""}
         </button>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { Check, Copy, MessageSquare, Printer, Send, Share2, X } from "lucide-rea
 import { formatEthiopianDate } from "../utils/ethiopianDate";
 import { formatShopTime } from "../services/formatters";
 import PaymentQRCode from "./common/PaymentQRCode";
+import { amharicName } from "../utils/productName";
 
 const money = (value) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -48,7 +49,7 @@ export default function ReceiptModal({ receipt, config = {}, onClose }) {
     `${shopName} · Receipt ${receipt.id}`,
     `${dateText} ${timeText}`,
     `Customer: ${receipt.customerName || "Walk-in customer"}`,
-    ...items.map((i) => `- ${i.liters} L ${i.name}: ${money(i.totalPrice)} ${currency}`),
+    ...items.map((i) => `- ${i.liters} L ${amharicName(i)}: ${money(i.totalPrice)} ${currency}`),
     receipt.discount > 0 ? `Discount: -${money(receipt.discount)} ${currency}` : null,
     `Total: ${money(receipt.total)} ${currency} (${receipt.paymentMethod})`,
     receipt.cashTendered != null ? `Cash: ${money(receipt.cashTendered)} · Change: ${money(receipt.changeDue)}` : null,
@@ -131,7 +132,7 @@ export default function ReceiptModal({ receipt, config = {}, onClose }) {
                 {items.map((item, index) => (
                   <tr key={`${item.productId}-${index}`}>
                     <td>
-                      {item.name}
+                      {amharicName(item)}
                       <span>
                         {money(item.pricePerLiter)} / L{item.scent ? ` · ${item.scent}` : ""}
                       </span>

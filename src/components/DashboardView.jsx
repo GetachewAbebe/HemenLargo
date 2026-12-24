@@ -235,7 +235,7 @@ export default function DashboardView() {
           label="Net after expenses"
           value={formatSignedAmount(current.net)}
           unit={currency}
-          sub={`${money(current.expenses)} ${currency} spent`}
+          sub={`${money(current.operatingExpenses)} ${currency} spent, not counting chemicals`}
           footer={<Delta current={current.net} previous={prev.net} compare={compare} />}
         />
       </div>
@@ -351,13 +351,13 @@ export default function DashboardView() {
                       <div
                         className="db-tank-vessel"
                         role="img"
-                        aria-label={`${t.name}: ${liters(t.stock)} liters, ${t.level.toFixed(0)}% full`}
+                        aria-label={`${amharicName(t)}: ${liters(t.stock)} liters, ${t.level.toFixed(0)}% full`}
                       >
                         <span className="db-tank-liquid" />
                         <span className="db-tank-pct">{t.level.toFixed(0)}%</span>
                       </div>
                       <div className="db-tank-info">
-                        <span className="db-tank-name" title={t.name}>
+                        <span className="db-tank-name" title={amharicName(t)}>
                           {amharicName(t)}
                         </span>
                         <span className="db-tank-stock">

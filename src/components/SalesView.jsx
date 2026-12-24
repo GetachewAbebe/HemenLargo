@@ -5,6 +5,7 @@ import { soundFX } from "../utils/audio";
 import { formatEthiopianDate, isSameEthiopianDay, isSameEthiopianMonth } from "../utils/ethiopianDate";
 import { formatShopDate, formatShopTime, formatSignedAmount, localDateKey } from "../services/formatters";
 import { useNow } from "../hooks/useNow";
+import { amharicName, productSearchText } from "../utils/productName";
 
 const PAGE_SIZE = 60;
 
@@ -63,7 +64,7 @@ export default function SalesView({
             sale.id,
             sale.customerName,
             sale.customerPhone,
-            ...(sale.items || []).map((item) => item.name),
+            ...(sale.items || []).map(productSearchText),
           ];
           if (!haystack.some((field) => field?.toLowerCase().includes(q))) return false;
         }
@@ -122,7 +123,7 @@ export default function SalesView({
         csvCell(sale.customerName || "Walk-in Customer"),
         csvCell(sale.customerPhone === "N/A" ? "" : sale.customerPhone),
         csvCell(sale.paymentMethod),
-        csvCell(sale.items?.map((item) => `${item.liters} L ${item.name}`).join(" + ")),
+        csvCell(sale.items?.map((item) => `${item.liters} L ${amharicName(item)}`).join(" + ")),
         saleLiters(sale).toFixed(2),
         (sale.subtotal ?? sale.total).toFixed(2),
         (sale.discount || 0).toFixed(2),
@@ -130,7 +131,7 @@ export default function SalesView({
         (sale.profit || 0).toFixed(2),
       ].join(",")
     );
-    const blob = new Blob([[header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF" + [header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -296,7 +297,7 @@ export default function SalesView({
                           {sale.items?.map((item) => (
                             <span key={item.productId} className="sh-item">
                               <i style={{ background: item.color || "#0d9488" }} aria-hidden="true" />
-                              {item.liters} L {item.name}
+                              {item.liters} L {amharicName(item)}
                             </span>
                           ))}
                         </span>

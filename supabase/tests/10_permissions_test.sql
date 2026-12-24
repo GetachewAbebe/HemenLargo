@@ -113,6 +113,26 @@ SELECT pg_temp.expect((SELECT count(*) = 0 FROM products) AND (SELECT count(*) =
 SELECT pg_temp.expect_error($$SELECT void_sale('REC-2')$$, 'Sale not found');
 SELECT pg_temp.expect_error($$SELECT restock_product('r3','p1',5)$$, 'was not found');
 
+-- Voiding a sale whose debt ID also exists in another shop only touches the caller's debt.
+SELECT upsert_product('{"id":"p1","name":"Largo","price_per_liter":100,"cost_per_liter":60,"stock_liters":50}');
+SELECT record_sale('{"id":"REC-B","total":100,"payment_method":"Credit","debt_id":"debt-2","items":[{"productId":"p1","liters":1}]}');
+SELECT void_sale('REC-B');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM debts), 'void removes the debt of the voided sale');
+SELECT set_config('request.uid', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+SELECT pg_temp.expect((SELECT remaining_balance = 60 FROM debts WHERE id = 'debt-2')
+  AND (SELECT count(*) = 1 FROM debt_payments WHERE debt_id = 'debt-2'),
+  'void never deletes a debt or payment of another shop');
+
+-- Re-sending the payment that settles a debt is accepted once and changes nothing after that.
+SELECT record_debt_payment('{"id":"pay2","debt_id":"debt-2","amount":60}');
+SELECT record_debt_payment('{"id":"pay2","debt_id":"debt-2","amount":60}');
+SELECT pg_temp.expect((SELECT paid_amount = 100 AND remaining_balance = 0 AND status = 'Settled' FROM debts WHERE id = 'debt-2')
+  AND (SELECT count(*) = 2 FROM debt_payments WHERE debt_id = 'debt-2'), 'retrying the final payment counts it once');
+SELECT pg_temp.expect_error($$SELECT record_debt_payment('{"id":"pay2","debt_id":"debt-2","amount":10}')$$,
+  'Payment ID has already been used');
+SELECT pg_temp.expect_error($$SELECT record_debt_payment('{"id":"pay3","debt_id":"debt-2","amount":1}')$$,
+  'Payment exceeds remaining balance');
+
 -- Internal helpers cannot be called directly through the API.
 SELECT pg_temp.expect_error(
   format($$SELECT write_audit_log(%L, 'fake', 'sales', 'x', '{}')$$, :'owner_shop'),

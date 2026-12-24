@@ -2,7 +2,7 @@
 
 export const INITIAL_SHOP_CONFIG = {
   shopName: "SUKIE | ሱቄ Liquid Soap",
-  tagline: "ፈሳሽ ሳሙና (ላርጎ) እና በረኪና • Quality Cleansers",
+  tagline: "ላርጎ እና በረኪና",
   ownerName: "Getachew",
   phone: "+251 91 100 0000",
   address: "Addis Ababa, Ethiopia",
@@ -16,9 +16,9 @@ export const INITIAL_SHOP_CONFIG = {
 export const INITIAL_PRODUCTS = [
   {
     id: "prod-1",
-    name: "ፈሳሽ ሳሙና (Largo)",
-    localName: "ላርጎ • Multi-purpose Liquid Soap",
-    category: "Liquid Soap (ላርጎ)",
+    name: "ላርጎ",
+    localName: "ላርጎ",
+    category: "ላርጎ",
     scent: "Fresh Foam Scent",
     color: "#0d9488", // Fresh Emerald Teal
     pricePerLiter: 60,
@@ -27,13 +27,13 @@ export const INITIAL_PRODUCTS = [
     stockLiters: 480,
     minStockAlert: 60,
     soldLiters: 210,
-    description: "High-foaming multipurpose liquid soap (Largo) for dishes, clothes, floor cleaning, and car wash.",
+    description: "High-foaming multipurpose ላርጎ for dishes, clothes, floor cleaning, and car wash.",
   },
   {
     id: "prod-2",
-    name: "በረኪና (Barikina)",
-    localName: "በረኪና • Chlorine Bleach & Sanitizer",
-    category: "Bleach & Sanitizer (በረኪና)",
+    name: "በረኪና",
+    localName: "በረኪና",
+    category: "በረኪና",
     scent: "Chlorine Clean",
     color: "#0284c7", // Crystal Blue
     pricePerLiter: 50,
@@ -57,7 +57,7 @@ export const INITIAL_SALES = [
     items: [
       {
         productId: "prod-1",
-        name: "ፈሳሽ ሳሙና (Largo)",
+        name: "ላርጎ",
         liters: 5,
         pricePerLiter: 60,
         costPerLiter: 35,
@@ -68,7 +68,7 @@ export const INITIAL_SALES = [
       },
       {
         productId: "prod-2",
-        name: "በረኪና (Barikina)",
+        name: "በረኪና",
         liters: 2,
         pricePerLiter: 50,
         costPerLiter: 28,
@@ -94,7 +94,7 @@ export const INITIAL_SALES = [
     items: [
       {
         productId: "prod-1",
-        name: "ፈሳሽ ሳሙና (Largo)",
+        name: "ላርጎ",
         liters: 10,
         pricePerLiter: 60,
         costPerLiter: 35,
@@ -120,7 +120,7 @@ export const INITIAL_SALES = [
     items: [
       {
         productId: "prod-1",
-        name: "ፈሳሽ ሳሙና (Largo)",
+        name: "ላርጎ",
         liters: 20,
         pricePerLiter: 60,
         costPerLiter: 35,
@@ -131,7 +131,7 @@ export const INITIAL_SALES = [
       },
       {
         productId: "prod-2",
-        name: "በረኪና (Barikina)",
+        name: "በረኪና",
         liters: 10,
         pricePerLiter: 50,
         costPerLiter: 28,
@@ -145,7 +145,7 @@ export const INITIAL_SALES = [
     discount: 0,
     total: 1700,
     profit: 720,
-    note: "20L Largo Jerrycan + 10L Barikina for kitchen cleaning",
+    note: "20L ላርጎ Jerrycan + 10L በረኪና for kitchen cleaning",
   },
   {
     id: "REC-1004",
@@ -157,7 +157,7 @@ export const INITIAL_SALES = [
     items: [
       {
         productId: "prod-2",
-        name: "በረኪና (Barikina)",
+        name: "በረኪና",
         liters: 5,
         pricePerLiter: 50,
         costPerLiter: 28,
@@ -180,25 +180,25 @@ export const INITIAL_EXPENSES = [
     id: "exp-1",
     date: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString(),
     category: "Chemical",
-    title: "SLES & Sulfonic acid concentrate for Largo soap batch",
+    title: "SLES & Sulfonic acid concentrate for ላርጎ soap batch",
     amount: 5500,
     litersBought: 75,
     pricePerLiter: 73.33,
     unit: "L",
     paymentMethod: "CBE Birr",
-    notes: "Raw foaming agents for 500L Largo liquid soap batch (75 L @ 73.33 ETB/L)",
+    notes: "Raw foaming agents for 500L ላርጎ liquid soap batch (75 L @ 73.33 ETB/L)",
   },
   {
     id: "exp-2",
     date: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
     category: "Chemical",
-    title: "Chlorine concentrate & soda for Barikina batch",
+    title: "Chlorine concentrate & soda for በረኪና batch",
     amount: 2800,
     litersBought: 60,
     pricePerLiter: 46.67,
     unit: "L",
     paymentMethod: "Telebirr",
-    notes: "Chemical concentrate for 300L Barikina batch (60 L @ 46.67 ETB/L)",
+    notes: "Chemical concentrate for 300L በረኪና batch (60 L @ 46.67 ETB/L)",
   },
   {
     id: "exp-3",
@@ -244,7 +244,7 @@ export const INITIAL_DEBTS = [
     remainingBalance: 700,
     dueDate: "2019-02-15",
     status: "Partially Paid",
-    notes: "Took 20L Largo Jerrycan for car wash. Paid 500 ETB upfront, 700 ETB remaining.",
+    notes: "Took 20L ላርጎ Jerrycan for car wash. Paid 500 ETB upfront, 700 ETB remaining.",
     payments: [
       {
         id: "pay-1",
@@ -266,7 +266,7 @@ export const INITIAL_DEBTS = [
     remainingBalance: 950,
     dueDate: "2019-02-18",
     status: "Unpaid",
-    notes: "10L Largo + 5L Barikina for hotel laundry. Promised to pay end of week.",
+    notes: "10L ላርጎ + 5L በረኪና for hotel laundry. Promised to pay end of week.",
     payments: [],
   },
 ];

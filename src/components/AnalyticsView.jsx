@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import { useApp } from "../context";
-import { normalizeExpenseCategory } from "./expenses/expenseCategories";
+import { summarize } from "../services/dashboardStats";
+import { isStockPurchase, normalizeExpenseCategory } from "./expenses/expenseCategories";
+import { amharicName } from "../utils/productName";
 
 const EMPTY_ARR = [];
 
@@ -16,25 +18,22 @@ export default function AnalyticsView(props) {
   const currency = props.currency ?? context.currency ?? "ETB";
 
   const report = useMemo(() => {
-    const revenue = sales.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
-    const gross = sales.reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
+    const { revenue, profit: gross, operatingExpenses: spent, stockPurchases, net } = summarize(sales, expenses);
     const discounts = sales.reduce((sum, s) => sum + (Number(s.discount) || 0), 0);
     const cogs = revenue - gross;
 
     const byCategory = new Map();
-    expenses.forEach((e) => {
+    expenses.filter((e) => !isStockPurchase(e)).forEach((e) => {
       const cat = normalizeExpenseCategory(e.category);
       byCategory.set(cat, (byCategory.get(cat) || 0) + (parseFloat(e.amount) || 0));
     });
     const expenseLines = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
-    const spent = expenseLines.reduce((sum, [, v]) => sum + v, 0);
-    const net = gross - spent;
 
     const productMap = new Map();
     sales.forEach((s) =>
       (s.items || []).forEach((item) => {
-        const key = item.productId || item.name;
-        const row = productMap.get(key) || { name: item.name, color: item.color || "#0d9488", liters: 0, revenue: 0, cost: 0 };
+        const key = amharicName(item);
+        const row = productMap.get(key) || { name: key, color: item.color || "#0d9488", liters: 0, revenue: 0, cost: 0 };
         const liters = Number(item.liters) || 0;
         row.liters += liters;
         row.revenue += Number(item.totalPrice) || 0;
@@ -52,6 +51,7 @@ export default function AnalyticsView(props) {
       discounts,
       expenseLines,
       spent,
+      stockPurchases,
       net,
       productRows,
       liters,
@@ -137,6 +137,12 @@ export default function AnalyticsView(props) {
                   <dd className="is-minus">−{money(value)}</dd>
                 </div>
               ))
+            )}
+            {report.stockPurchases > 0 && (
+              <div className="is-sub">
+                <dt>{money(report.stockPurchases)} of chemicals bought is already in the cost of soap</dt>
+                <dd />
+              </div>
             )}
             <div className="is-grand">
               <dt>Net profit</dt>

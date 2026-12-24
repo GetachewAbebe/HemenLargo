@@ -14,10 +14,10 @@ import { AppProvider, useApp } from "./context";
 import {
   cacheShopId,
   ensureUserShop,
-  getCachedShopId,
   getActiveSession,
   isPasswordRecoveryPending,
   logoutUser,
+  openUserShop,
   subscribeToAuthChanges,
   subscribeToPasswordRecovery,
 } from "./services/authService";
@@ -52,6 +52,9 @@ const lazyWithReload = (importer) =>
 // Lazy-loaded secondary views for code-splitting and instant initial load
 const ExpensesView = lazyWithReload(() => import("./components/ExpensesView"));
 
+// While the shop is open from local data only, how often to try the cloud again.
+const RECONNECT_INTERVAL_MS = 30_000;
+
 function ViewLoader() {
   return (
     <div className="view-loader" role="status">
@@ -77,6 +80,7 @@ function AppContent() {
     handleImportData,
     activateShop,
     deactivateShop,
+    reloadFromCloud,
     showToast,
     isOwner,
   } = useApp();
@@ -119,29 +123,21 @@ function AppContent() {
         deactivateShop();
       }
 
-      const task = ensureUserShop(user.shopName)
-        .then((shopId) => {
+      const task = openUserShop(user)
+        .then(({ shopId, offline }) => {
           if (!isMounted) return;
-          cacheShopId(user.id, shopId);
           activateShop(shopId);
           activeAuthUserId.current = user.id;
-          setCurrentUser({ ...user, shopId });
+          setCurrentUser({ ...user, shopId, offline });
           setAuthError("");
           setAuthLoading(false);
+          if (offline) {
+            showToast("Offline mode: changes are saved on this device and will sync when reconnected.", "warning");
+          }
         })
         .catch((error) => {
           if (!isMounted) return;
           console.error("Could not open the authenticated shop:", error);
-          const cachedShopId = getCachedShopId(user.id);
-          if (cachedShopId && typeof navigator !== "undefined" && !navigator.onLine) {
-            activateShop(cachedShopId);
-            activeAuthUserId.current = user.id;
-            setCurrentUser({ ...user, shopId: cachedShopId });
-            setAuthError("Offline mode. Changes are saved on this device and will sync when reconnected.");
-            showToast("Offline mode: changes are saved on this device and will sync when reconnected.", "warning");
-            setAuthLoading(false);
-            return;
-          }
           activeAuthUserId.current = null;
           setCurrentUser(null);
           deactivateShop();
@@ -175,6 +171,41 @@ function AppContent() {
       unsubscribe();
     };
   }, [activateShop, deactivateShop, showToast]);
+
+  // The shop was opened from local data. Keep trying the cloud: browsers don't fire "online"
+  // when Wi-Fi was connected all along but had no internet.
+  const offlineUserId = currentUser?.offline ? currentUser.id : null;
+  const offlineShopId = currentUser?.offline ? currentUser.shopId : null;
+  const offlineShopName = currentUser?.shopName;
+  useEffect(() => {
+    if (!offlineUserId) return undefined;
+    let cancelled = false;
+    let busy = false;
+    const reconnect = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const shopId = await ensureUserShop(offlineShopName);
+        if (cancelled) return;
+        cacheShopId(offlineUserId, shopId);
+        if (shopId !== offlineShopId) activateShop(shopId);
+        else void reloadFromCloud();
+        setCurrentUser((user) => (user?.id === offlineUserId ? { ...user, shopId, offline: false } : user));
+      } catch (error) {
+        console.warn("Still working offline:", error);
+      } finally {
+        busy = false;
+      }
+    };
+    void reconnect();
+    const timer = setInterval(reconnect, RECONNECT_INTERVAL_MS);
+    window.addEventListener("online", reconnect);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("online", reconnect);
+    };
+  }, [offlineUserId, offlineShopId, offlineShopName, activateShop, reloadFromCloud]);
 
   if (!config) {
     return (
@@ -259,7 +290,7 @@ function AppContent() {
           currentUser={currentUser}
           config={config}
           onUpdateUser={(updated) => {
-            setCurrentUser(updated);
+            setCurrentUser((user) => ({ ...user, ...updated }));
             // The shop's owner name only follows the owner's profile, not a cashier's.
             if (isOwner) handleSaveConfig({ ...config, ownerName: updated.fullName });
           }}

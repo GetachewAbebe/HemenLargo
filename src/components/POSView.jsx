@@ -110,7 +110,7 @@ export default function POSView(props) {
     const newTotal = (litersInOrder[product.id] || 0) + qty;
     if (newTotal > product.stockLiters) {
       soundFX.playWarning();
-      setErrorMessage(`Only ${product.stockLiters.toFixed(1)} L of ${product.name} left in the tank.`);
+      setErrorMessage(`Only ${product.stockLiters.toFixed(1)} L of ${amharicName(product)} left in the tank.`);
       return false;
     }
     soundFX.playPop();
@@ -130,7 +130,7 @@ export default function POSView(props) {
     const newLiters = Number((item.liters + delta).toFixed(2));
     if (newLiters > product.stockLiters) {
       soundFX.playWarning();
-      setErrorMessage(`Only ${product.stockLiters.toFixed(1)} L of ${product.name} left in the tank.`);
+      setErrorMessage(`Only ${product.stockLiters.toFixed(1)} L of ${amharicName(product)} left in the tank.`);
       return;
     }
     soundFX.playPop();
@@ -230,7 +230,7 @@ export default function POSView(props) {
     return (
       <div className="rg-empty ui-card animate-fade">
         <h3>No products yet</h3>
-        <p>Add Largo and Berekina with their tank stock in Inventory, then set prices in Settings → Prices.</p>
+        <p>Add ላርጎ and በረኪና with their tank stock in Inventory, then set prices in Settings → Prices.</p>
         <button type="button" className="ui-btn ui-btn--primary" onClick={() => setActiveTab("inventory")}>
           Go to Inventory
         </button>
@@ -292,7 +292,7 @@ export default function POSView(props) {
                     >
                       <span className="rg-pick-dot" aria-hidden="true" />
                       <span className="rg-pick-main">
-                        <strong title={product.name}>{amharicName(product)}</strong>
+                        <strong title={amharicName(product)}>{amharicName(product)}</strong>
                         <span className={isLow ? "is-low" : undefined}>
                           {available <= 0 ? "Tank empty" : `${available.toFixed(1)} L left`}
                         </span>
@@ -335,7 +335,7 @@ export default function POSView(props) {
                         setErrorMessage("");
                         setLitersInput(e.target.value);
                       }}
-                      aria-label={selectedProduct ? `Liters of ${selectedProduct.name}` : "Liters"}
+                      aria-label={selectedProduct ? `Liters of ${amharicName(selectedProduct)}` : "Liters"}
                     />
                     <span>L</span>
                   </span>

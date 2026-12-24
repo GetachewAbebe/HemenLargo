@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from "./supabaseClient";
+import { supabase, isSupabaseConfigured, requireSession } from "./supabaseClient";
 
 export { isSupabaseConfigured };
 
@@ -86,7 +86,7 @@ export const normalizeProductFromSupabase = (p) => {
       p.localName ||
       (isLargo ? "ላርጎ ፈሳሽ ሳሙና" : isBerekina ? "በረኪና ማጽጃ" : productName),
     category: p.category || (isBerekina ? "በረኪና" : "ላርጎ"),
-    scent: p.scent || p.fragrance_or_color || (isBerekina ? "Clear / Chlorine" : "Lemon"),
+    scent: p.scent || p.fragrance_or_color || "",
     color: p.color || (isBerekina ? "#06b6d4" : "#0d9488"),
     iconEmoji: p.icon_emoji || "",
     pricePerLiter: Number(p.price_per_liter ?? p.selling_price) || (isLargo ? 110 : 75),
@@ -113,7 +113,7 @@ export const normalizeSaleFromSupabase = (s) => {
         totalPrice: Number(i.subtotal ?? i.totalPrice) || 0,
         totalCost: Number(i.totalCost) || 0,
         color: i.color || "#0d9488",
-        scent: i.scent || "Fresh",
+        scent: i.scent || "",
       }))
     : [];
   const totalAmount = Number(s.total_amount ?? s.total) || 0;
@@ -451,6 +451,7 @@ export const updateShopConfigInSupabase = async (config, shopId) => {
 };
 
 export const runCloudOperation = async (operation) => {
+  await requireSession();
   switch (operation.type) {
     case "sale":
       return recordSaleInSupabase(operation.payload);

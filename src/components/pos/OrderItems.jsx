@@ -13,12 +13,12 @@ export default function OrderItems({ cart, currency, onChangeLiters, onRemove })
         <li key={item.productId} className="rg-order-item animate-fade" style={{ "--tile-color": item.color || "#0d9488" }}>
           <span className="rg-order-dot" aria-hidden="true" />
           <span className="rg-order-name">
-            <strong title={item.name}>{amharicName(item)}</strong>
+            <strong title={amharicName(item)}>{amharicName(item)}</strong>
             <small>
               {item.pricePerLiter} {currency}/L
             </small>
           </span>
-          <div className="rg-stepper" role="group" aria-label={`Quantity of ${item.name}`}>
+          <div className="rg-stepper" role="group" aria-label={`Quantity of ${amharicName(item)}`}>
             <button type="button" onClick={() => onChangeLiters(item.productId, -0.5)} title="Remove 0.5 L">
               <Minus size={14} strokeWidth={2.4} aria-hidden="true" />
             </button>
@@ -34,7 +34,7 @@ export default function OrderItems({ cart, currency, onChangeLiters, onRemove })
             type="button"
             className="rg-order-remove"
             onClick={() => onRemove(item.productId)}
-            title={`Remove ${item.name}`}
+            title={`Remove ${amharicName(item)}`}
           >
             <X size={15} aria-hidden="true" />
           </button>

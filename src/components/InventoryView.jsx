@@ -8,6 +8,7 @@ import AddProductModal from "./inventory/AddProductModal";
 import EditProductModal from "./inventory/EditProductModal";
 import { calculateInventoryMetrics } from "../services/inventoryService";
 import { createRecordId } from "../utils/ids";
+import { BEREKINA, LARGO, amharicCategory, amharicName, productSearchText } from "../utils/productName";
 
 export default function InventoryView(props) {
   const context = useApp();
@@ -33,7 +34,7 @@ export default function InventoryView(props) {
 
   // New Product Form State
   const [newProduct, setNewProduct] = useState({
-    category: "Largo",
+    category: LARGO,
     color: "#0d9488",
     pricePerLiter: "",
     pricePerHalfLiter: "",
@@ -55,7 +56,7 @@ export default function InventoryView(props) {
 
   // Unique categories
   const categories = useMemo(() => {
-    const set = new Set(products.map((p) => p.category).filter(Boolean));
+    const set = new Set(products.map((p) => amharicCategory(p.category)).filter(Boolean));
     return ["All", ...Array.from(set)];
   }, [products]);
 
@@ -64,11 +65,10 @@ export default function InventoryView(props) {
     const q = (searchQuery || "").toLowerCase();
     return products.filter((p) => {
       const matchSearch =
-        (p.name && p.name.toLowerCase().includes(q)) ||
-        (p.localName && p.localName.toLowerCase().includes(q)) ||
+        productSearchText(p).includes(q) ||
         (p.scent && p.scent.toLowerCase().includes(q));
 
-      const matchCat = categoryFilter === "All" || p.category === categoryFilter;
+      const matchCat = categoryFilter === "All" || amharicCategory(p.category) === categoryFilter;
       return matchSearch && matchCat;
     });
   }, [products, searchQuery, categoryFilter]);
@@ -96,7 +96,7 @@ export default function InventoryView(props) {
   // Open Edit
   const handleOpenEdit = (product) => {
     setSelectedProduct(product);
-    setEditForm({ ...product });
+    setEditForm({ ...product, name: amharicName(product), category: amharicCategory(product.category) });
     setIsEditModalOpen(true);
   };
 
@@ -104,7 +104,8 @@ export default function InventoryView(props) {
   const handleSaveEdit = (e) => {
     e.preventDefault();
     if (!editForm) return;
-    onUpdateProduct(editForm);
+    const name = amharicName({ name: editForm.name });
+    onUpdateProduct({ ...editForm, name, localName: name });
     setIsEditModalOpen(false);
   };
 
@@ -112,12 +113,12 @@ export default function InventoryView(props) {
   const handleCreateProduct = (e) => {
     e.preventDefault();
     const id = createRecordId("soap");
-    const isBerekina = newProduct.category === "Berekina";
+    const isBerekina = newProduct.category === BEREKINA;
     const created = {
       id,
-      name: isBerekina ? "Berekina" : "Largo",
-      localName: isBerekina ? "በረኪና" : "ላርጎ",
-      category: isBerekina ? "Bleach & Sanitizer (በረኪና)" : "Liquid Soap (ላርጎ)",
+      name: isBerekina ? BEREKINA : LARGO,
+      localName: isBerekina ? BEREKINA : LARGO,
+      category: isBerekina ? BEREKINA : LARGO,
       scent: "",
       color: isBerekina ? "#0284c7" : "#0d9488",
       pricePerLiter: parseFloat(newProduct.pricePerLiter) || 0,
@@ -132,7 +133,7 @@ export default function InventoryView(props) {
     setIsAddModalOpen(false);
     // Reset form
     setNewProduct({
-      category: "Largo",
+      category: LARGO,
       color: "#0d9488",
       pricePerLiter: "",
       pricePerHalfLiter: "",
@@ -143,7 +144,7 @@ export default function InventoryView(props) {
   };
 
   const handleDelete = (product) => {
-    if (window.confirm(`Delete "${product.name}"? Its sales history is kept.`)) {
+    if (window.confirm(`Delete "${amharicName(product)}"? Its sales history is kept.`)) {
       onDeleteProduct(product.id);
     }
   };
@@ -216,7 +217,7 @@ export default function InventoryView(props) {
                 className={categoryFilter === c ? "is-selected" : ""}
                 onClick={() => setCategoryFilter(c)}
               >
-                {c === "All" ? "All" : c.replace(/\s*\(.*\)$/, "")}
+                {c}
               </button>
             ))}
           </div>

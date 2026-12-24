@@ -691,7 +691,7 @@ BEGIN
   IF FOUND AND v_debt.paid_amount > 0 THEN
     RAISE EXCEPTION 'A credit sale with repayments cannot be voided';
   END IF;
-  IF FOUND THEN DELETE FROM public.debts WHERE id = v_debt.id; END IF;
+  IF FOUND THEN DELETE FROM public.debts WHERE id = v_debt.id AND shop_id = v_sale.shop_id; END IF;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(v_sale.items)
   LOOP
@@ -830,17 +830,10 @@ BEGIN
   WHERE id = p_payment ->> 'debt_id' AND shop_id = v_shop_id
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Debt not found'; END IF;
-  IF v_amount > v_debt.remaining_balance THEN RAISE EXCEPTION 'Payment exceeds remaining balance'; END IF;
 
-  INSERT INTO public.debt_payments (id, shop_id, debt_id, amount, payment_method, note, date)
-  VALUES (
-    p_payment ->> 'id', v_shop_id, v_debt.id, v_amount,
-    COALESCE(p_payment ->> 'payment_method', 'Cash'),
-    COALESCE(p_payment ->> 'note', ''),
-    COALESCE((p_payment ->> 'date')::TIMESTAMPTZ, NOW())
-  ) ON CONFLICT (shop_id, id) DO NOTHING;
-
-  IF NOT FOUND THEN
+  -- Check for a retry before the balance: a payment that settled the debt leaves nothing
+  -- owed, so re-sending it would otherwise be rejected as an overpayment.
+  IF EXISTS (SELECT 1 FROM public.debt_payments WHERE shop_id = v_shop_id AND id = p_payment ->> 'id') THEN
     IF EXISTS (
       SELECT 1 FROM public.debt_payments
       WHERE shop_id = v_shop_id AND id = p_payment ->> 'id'
@@ -850,6 +843,16 @@ BEGIN
     END IF;
     RAISE EXCEPTION 'Payment ID has already been used';
   END IF;
+
+  IF v_amount > v_debt.remaining_balance THEN RAISE EXCEPTION 'Payment exceeds remaining balance'; END IF;
+
+  INSERT INTO public.debt_payments (id, shop_id, debt_id, amount, payment_method, note, date)
+  VALUES (
+    p_payment ->> 'id', v_shop_id, v_debt.id, v_amount,
+    COALESCE(p_payment ->> 'payment_method', 'Cash'),
+    COALESCE(p_payment ->> 'note', ''),
+    COALESCE((p_payment ->> 'date')::TIMESTAMPTZ, NOW())
+  );
 
   UPDATE public.debts
   SET paid_amount = paid_amount + v_amount,

@@ -50,7 +50,7 @@ export const loadStoredData = (shopId = null) => {
         name: p.name || p.localName || "Liquid Soap",
         localName: p.localName || p.name || "",
         category: p.category || "General Cleanser",
-        scent: p.scent || "Fresh",
+        scent: p.scent || "",
         stockLiters: typeof p.stockLiters === "number" && !isNaN(p.stockLiters) ? p.stockLiters : (parseFloat(p.stockLiters) || 0),
         pricePerLiter: typeof p.pricePerLiter === "number" && !isNaN(p.pricePerLiter) ? p.pricePerLiter : (parseFloat(p.pricePerLiter) || 60),
         costPerLiter: typeof p.costPerLiter === "number" && !isNaN(p.costPerLiter) ? p.costPerLiter : (parseFloat(p.costPerLiter) || 35),

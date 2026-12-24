@@ -34,6 +34,7 @@ import {
   runCloudOperation,
   subscribeToRealtimeChanges,
 } from "../services/supabaseService";
+import { requireSession } from "../services/supabaseClient";
 import {
   enqueueCloudOperation,
   flushCloudOperations,
@@ -44,6 +45,7 @@ import {
 } from "../services/syncQueue";
 import { createRecordId } from "../utils/ids";
 import { mergeRealtimeRows, sortNewestFirst } from "../services/realtimeMerge";
+import { amharicName } from "../utils/productName";
 
 const STATE_KEYS = {
   config: "SHOP_CONFIG",
@@ -224,6 +226,9 @@ export function AppProvider({ children }) {
     [refreshSyncState, showToast],
   );
 
+  // Sends pending changes, then reloads the shop from the cloud.
+  const reloadFromCloud = useCallback(() => reloadCloudData.current?.(), []);
+
   // "Sync now" in Settings: send anything still waiting in the outbox.
   const syncNow = useCallback(() => {
     const shopId = latest.current.activeShopId;
@@ -312,6 +317,8 @@ export function AppProvider({ children }) {
           return;
         }
 
+        // Never replace this shop's data with the empty lists an anonymous request returns.
+        await requireSession();
         const [cloudProds, cloudSales, cloudExpenses, cloudDebts, cloudConfig, cloudRole] = await Promise.all([
           fetchSupabaseProducts(),
           fetchSupabaseSales(),
@@ -542,7 +549,7 @@ export function AppProvider({ children }) {
       const productWithId = newProd.id ? newProd : { ...newProd, id: createRecordId("soap") };
       commit({ products: [productWithId, ...latest.current.products] });
       void submitCloudOperation("product_upsert", productWithId);
-      showToast(`Added new soap variety: "${productWithId.name}"`);
+      showToast(`Added new product: "${amharicName(productWithId)}"`);
     },
     [commit, requireOwner, submitCloudOperation, showToast],
   );
@@ -552,7 +559,7 @@ export function AppProvider({ children }) {
       if (!requireOwner("edit products")) return false;
       commit({ products: latest.current.products.map((p) => (p.id === updatedProd.id ? updatedProd : p)) });
       void submitCloudOperation("product_upsert", updatedProd);
-      if (!silent) showToast(`Updated product details for "${updatedProd.name}"`);
+      if (!silent) showToast(`Updated product details for "${amharicName(updatedProd)}"`);
       return true;
     },
     [commit, requireOwner, submitCloudOperation, showToast],
@@ -780,6 +787,7 @@ export function AppProvider({ children }) {
       pendingCount,
       lastSyncedAt,
       syncNow,
+      reloadFromCloud,
       activeShopId,
       activateShop,
       deactivateShop,
@@ -825,6 +833,7 @@ export function AppProvider({ children }) {
       pendingCount,
       lastSyncedAt,
       syncNow,
+      reloadFromCloud,
       activeShopId,
       activateShop,
       deactivateShop,

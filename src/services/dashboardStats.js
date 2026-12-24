@@ -1,5 +1,6 @@
 // Pure helpers behind the dashboard: period ranges, totals and chart buckets.
 // They take `now` as an argument so they stay deterministic and testable.
+import { isStockPurchase } from "../components/expenses/expenseCategories";
 import { toEthiopianDate, toGregorianDate } from "../utils/ethiopianDate";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -71,14 +72,18 @@ export function summarize(sales = [], expenses = []) {
   const revenue = sales.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
   const profit = sales.reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
   const liters = sales.reduce((sum, s) => sum + saleLiters(s), 0);
-  const spent = expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+  const sumAmounts = (items) => items.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+  const stockPurchases = sumAmounts(expenses.filter(isStockPurchase));
+  const operatingExpenses = sumAmounts(expenses.filter((e) => !isStockPurchase(e)));
   return {
     revenue,
     profit,
     liters,
     count: sales.length,
-    expenses: spent,
-    net: profit - spent,
+    // Chemicals are left out of net: `profit` already subtracts the cost of soap sold.
+    stockPurchases,
+    operatingExpenses,
+    net: profit - operatingExpenses,
     margin: revenue > 0 ? (profit / revenue) * 100 : 0,
   };
 }

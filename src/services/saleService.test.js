@@ -187,6 +187,6 @@ describe("applySaleEditToStock", () => {
 
   it("refuses an edit the tank cannot cover", () => {
     const result = applySaleEditToStock(products, [{ productId: "b", liters: 1 }], [{ productId: "b", liters: 4 }]);
-    expect(result.error).toMatch(/Only 2.0 L of Berekina/);
+    expect(result.error).toMatch(/Only 2.0 L of በረኪና/);
   });
 });

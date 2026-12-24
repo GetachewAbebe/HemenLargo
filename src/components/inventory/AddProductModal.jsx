@@ -1,18 +1,15 @@
 import React, { useMemo } from "react";
 import { Check, PackagePlus } from "lucide-react";
 import Modal from "../common/Modal";
+import { BEREKINA, LARGO } from "../../utils/productName";
 
 const PRODUCT_TYPES = [
   {
-    id: "Largo",
-    localName: "ላርጎ",
-    category: "Liquid Soap (ላርጎ)",
+    id: LARGO,
     color: "#0d9488",
   },
   {
-    id: "Berekina",
-    localName: "በረኪና",
-    category: "Bleach & Sanitizer (በረኪና)",
+    id: BEREKINA,
     color: "#0284c7",
   },
 ];
@@ -69,7 +66,6 @@ export default function AddProductModal({
                   <span className="option-card-mark" style={{ backgroundColor: type.color }} />
                   <span className="option-card-text">
                     <strong>{type.id}</strong>
-                    <small>{type.id === "Largo" ? "Liquid soap" : "Bleach & sanitizer"}</small>
                   </span>
                   {isSelected && <Check size={16} className="option-card-check" aria-hidden="true" />}
                 </button>

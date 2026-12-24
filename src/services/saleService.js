@@ -1,5 +1,6 @@
 import { createRecordId } from "../utils/ids";
 import { getProductSalePrice } from "./productPricing";
+import { amharicName } from "../utils/productName";
 
 // Domain service for sales, inventory deductions, and credit conversions
 
@@ -50,7 +51,7 @@ export const buildSaleLine = (product, liters) => {
   const totalPrice = getProductSalePrice(product, liters);
   return {
     productId: product.id,
-    name: product.name,
+    name: amharicName(product),
     localName: product.localName,
     pricePerLiter: Number((totalPrice / liters).toFixed(2)),
     costPerLiter: product.costPerLiter,
@@ -92,7 +93,7 @@ export const applySaleEditToStock = (products, oldItems, newItems) => {
     const product = products.find((p) => p.id === productId);
     if (!product) return { error: "A product in this sale no longer exists." };
     if ((Number(product.stockLiters) || 0) < liters) {
-      return { error: `Only ${(Number(product.stockLiters) || 0).toFixed(1)} L of ${product.name} left in the tank.` };
+      return { error: `Only ${(Number(product.stockLiters) || 0).toFixed(1)} L of ${amharicName(product)} left in the tank.` };
     }
   }
   return {

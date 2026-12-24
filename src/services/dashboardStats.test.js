@@ -60,7 +60,18 @@ describe("getPeriodRange", () => {
 describe("summaries", () => {
   it("totals revenue, profit, liters and net", () => {
     const s = summarize([sale(at(2026, 12, 24), 400), sale(at(2026, 12, 24), 200)], [{ amount: "50" }]);
-    expect(s).toMatchObject({ revenue: 600, profit: 150, liters: 6, count: 2, expenses: 50, net: 100, margin: 25 });
+    expect(s).toMatchObject({ revenue: 600, profit: 150, liters: 6, count: 2, operatingExpenses: 50, net: 100, margin: 25 });
+  });
+
+  it("does not subtract chemicals twice: they are already in the cost of soap sold", () => {
+    // 100 L mixed at 35/L and all sold at 60/L, plus 500 of rent.
+    const sales = [sale(at(2026, 12, 24), 6000, { profit: 2500 })];
+    const s = summarize(sales, [
+      { category: "Chemical", amount: 3000 },
+      { category: "Raw Materials & Chemicals", amount: "500" },
+      { category: "Rent", amount: 500 },
+    ]);
+    expect(s).toMatchObject({ stockPurchases: 3500, operatingExpenses: 500, net: 2000 });
   });
 
   it("percentChange handles a zero base", () => {

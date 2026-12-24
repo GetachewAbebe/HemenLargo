@@ -1,9 +1,10 @@
 import React from "react";
 import { Pencil, Tag } from "lucide-react";
 import Modal from "../common/Modal";
+import { amharicName } from "../../utils/productName";
 
 const COLOR_SWATCHES = [
-  { hex: "#0d9488", name: "Emerald Largo" },
+  { hex: "#0d9488", name: "Emerald" },
   { hex: "#0284c7", name: "Ocean Cyan" },
   { hex: "#eab308", name: "Citrus Lemon" },
   { hex: "#e11d48", name: "Berry Rose" },
@@ -29,7 +30,7 @@ export default function EditProductModal({
       onClose={onClose}
       icon={Pencil}
       tone={editForm.color || "var(--primary)"}
-      title={`Edit ${editForm.name}`}
+      title={`Edit ${amharicName(editForm)}`}
       subtitle="Name, cost, alert level and how it looks on the register."
       maxWidth="580px"
     >
@@ -46,15 +47,6 @@ export default function EditProductModal({
         </div>
 
         <div className="form-group-row">
-          <div className="form-group">
-            <label className="form-label">Local name</label>
-            <input
-              type="text"
-              className="form-input"
-              value={editForm.localName || ""}
-              onChange={(e) => setEditForm({ ...editForm, localName: e.target.value })}
-            />
-          </div>
           <div className="form-group">
             <label className="form-label">Category</label>
             <input

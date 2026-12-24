@@ -1,23 +1,17 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Check, Lock } from "lucide-react";
 import { useApp } from "../../context";
-
-const BEREKINA_HINTS = ["berekina", "barikina", "bleach", "በረኪና"];
-const LARGO_HINTS = ["largo", "ላርጎ", "soap", "ሳሙና"];
-
-const productText = (p) => `${p.name || ""} ${p.localName || ""} ${p.category || ""}`.toLowerCase();
+import { BEREKINA, LARGO, amharicName } from "../../utils/productName";
 
 const priceGroupOf = (product) => {
-  const text = productText(product);
-  if (BEREKINA_HINTS.some((hint) => text.includes(hint))) return "berekina";
-  if (LARGO_HINTS.some((hint) => text.includes(hint))) return "largo";
-  return "other";
+  const name = amharicName(product);
+  return name === LARGO || name === BEREKINA ? name : "other";
 };
 
 const GROUPS = [
-  { id: "largo", title: "Largo", subtitle: "Liquid soap · ላርጎ" },
-  { id: "berekina", title: "Berekina", subtitle: "Bleach & sanitizer · በረኪና" },
-  { id: "other", title: "Other products", subtitle: "" },
+  { id: LARGO, title: LARGO },
+  { id: BEREKINA, title: BEREKINA },
+  { id: "other", title: "Other products" },
 ];
 
 const toInput = (value) => (value == null || Number.isNaN(Number(value)) ? "" : String(value));
@@ -80,7 +74,7 @@ export default function PricesSection() {
     for (const product of changed) {
       const row = draft[product.id];
       if (!(parsePrice(row.liter) > 0) || !(parsePrice(row.half) > 0)) {
-        setError(`Enter both prices for ${product.name} (more than 0).`);
+        setError(`Enter both prices for ${amharicName(product)} (more than 0).`);
         return;
       }
     }
@@ -132,7 +126,6 @@ export default function PricesSection() {
         <section key={group.id} className="price-group" aria-label={group.title}>
           <header className="price-group-head">
             <strong>{group.title}</strong>
-            {group.subtitle && <span>{group.subtitle}</span>}
           </header>
 
           {group.items.map((product) => {
@@ -147,7 +140,7 @@ export default function PricesSection() {
                 <div className="price-product">
                   <span className="price-dot" style={{ background: product.color || "var(--primary)" }} />
                   <div>
-                    <strong>{product.localName ? `${product.name} · ${product.localName}` : product.name}</strong>
+                    <strong>{amharicName(product)}</strong>
                     <span>{(Number(product.stockLiters) || 0).toFixed(0)} L in tank · cost {cost.toFixed(2)}/L</span>
                   </div>
                 </div>
@@ -163,7 +156,7 @@ export default function PricesSection() {
                     value={row.liter}
                     disabled={!isOwner}
                     onChange={update(product.id, "liter")}
-                    aria-label={`${product.name} price per liter`}
+                    aria-label={`${amharicName(product)} price per liter`}
                   />
                 </label>
                 <label className="price-field">
@@ -177,7 +170,7 @@ export default function PricesSection() {
                     value={row.half}
                     disabled={!isOwner}
                     onChange={update(product.id, "half")}
-                    aria-label={`${product.name} price per half liter`}
+                    aria-label={`${amharicName(product)} price per half liter`}
                   />
                 </label>
 

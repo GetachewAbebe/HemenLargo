@@ -2,6 +2,7 @@ import React from "react";
 import { Droplets } from "lucide-react";
 import Modal from "../common/Modal";
 import { blendCostPerLiter } from "../../services/inventoryService";
+import { amharicName } from "../../utils/productName";
 
 const QUICK_LITERS = [50, 100, 200, 400];
 
@@ -33,7 +34,7 @@ export default function RestockModal({
       onClose={onClose}
       icon={Droplets}
       tone={product.color || "var(--primary)"}
-      title={`Refill ${product.name}`}
+      title={`Refill ${amharicName(product)}`}
       subtitle="Add a freshly mixed or purchased batch to the tank."
       maxWidth="480px"
     >

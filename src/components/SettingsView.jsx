@@ -6,6 +6,7 @@ import { formatEthiopianDate } from "../utils/ethiopianDate";
 import { useApp } from "../context";
 import { useSyncStatus } from "../hooks/useSyncStatus";
 import { formatShopDate, formatShopTime, localDateKey } from "../services/formatters";
+import { amharicName } from "../utils/productName";
 
 const OPERATION_LABELS = {
   sale: "Sale",
@@ -35,7 +36,7 @@ const describeOperation = (op, currency) => {
     case "void_sale":
       return p.saleId;
     case "product_upsert":
-      return p.name;
+      return amharicName(p);
     case "product_restock":
       return `${p.liters} L → ${p.productId}`;
     case "expense_upsert":
