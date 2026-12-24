@@ -136,41 +136,6 @@ export default function ExpensesView() {
         ))}
       </div>
 
-      {totals.total > 0 && (
-        <div className="ui-card ex-split" aria-label="Spending by category">
-          <div className="ex-split-bar">
-            {[...EXPENSE_CATEGORIES, OTHER].map((c) => {
-              const share =
-                (totals.byCategory[c.id].amount / totals.total) * 100;
-              return share > 0 ? (
-                <span
-                  key={c.id}
-                  style={{ width: `${share}%`, background: c.color }}
-                  title={`${c.label} ${share.toFixed(0)}%`}
-                />
-              ) : null;
-            })}
-          </div>
-          <div className="ex-split-legend">
-            {[...EXPENSE_CATEGORIES, OTHER]
-              .filter((c) => totals.byCategory[c.id].amount > 0)
-              .map((c) => (
-                <span key={c.id}>
-                  <i style={{ background: c.color }} aria-hidden="true" />
-                  {c.label}{" "}
-                  <strong>
-                    {(
-                      (totals.byCategory[c.id].amount / totals.total) *
-                      100
-                    ).toFixed(0)}
-                    %
-                  </strong>
-                </span>
-              ))}
-          </div>
-        </div>
-      )}
-
       <div className="sh-toolbar">
         <div className="rg-search sh-search">
           <Search size={17} aria-hidden="true" />
@@ -219,91 +184,130 @@ export default function ExpensesView() {
         </button>
       </div>
 
-      <div className="ui-card sh-table-card">
-        {visible.length === 0 ? (
-          <div className="pg-empty">
-            <Wallet size={28} />
-            <strong>
-              {expenses.length === 0
-                ? "No expenses recorded yet"
-                : "No expenses match"}
-            </strong>
-            <span>
-              {expenses.length === 0
-                ? "Record chemical purchases, salaries and rent to see your real profit."
-                : "Try another period, category or search."}
-            </span>
-          </div>
-        ) : (
-          <table className="sh-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Expense</th>
-                <th>Category</th>
-                <th>Paid with</th>
-                <th className="num">Amount</th>
-                {isOwner && <th aria-label="Actions" />}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((exp) => {
-                const info = categoryInfo(exp.category);
-                return (
-                  <tr key={exp.id} className="sh-row is-static">
-                    <td className="sh-time">
-                      {formatShopDate(exp.date, calendarSystem)}
-                      <span className="sh-sub">{formatShopTime(exp.date)}</span>
-                    </td>
-                    <td>
-                      <span className="sh-customer">
-                        {exp.title || "Expense"}
-                      </span>
-                      {exp.notes && (
-                        <span className="sh-sub ex-note">{exp.notes}</span>
-                      )}
-                    </td>
-                    <td>
-                      <span
-                        className={`ui-badge${info.badge ? ` ui-badge--${info.badge}` : ""}`}
-                      >
-                        {info.label}
-                      </span>
-                    </td>
-                    <td className="ex-method">{exp.paymentMethod || "Cash"}</td>
-                    <td className="num ex-amount">{money(exp.amount)}</td>
-                    {isOwner && (
-                      <td className="sh-actions">
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
-                          title="Edit expense"
-                          aria-label={`Edit ${exp.title}`}
-                          onClick={() => setEditingExpense(exp)}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
-                          title="Delete expense"
-                          aria-label={`Delete ${exp.title}`}
-                          onClick={() => {
-                            if (
-                              window.confirm(`Delete expense "${exp.title}"?`)
-                            )
-                              handleDeleteExpense(exp.id);
-                          }}
-                        >
-                          <Trash2 size={15} />
-                        </button>
+      <div className="ex-body">
+        <div className="ui-card sh-table-card">
+          {visible.length === 0 ? (
+            <div className="pg-empty">
+              <Wallet size={28} />
+              <strong>
+                {expenses.length === 0
+                  ? "No expenses recorded yet"
+                  : "No expenses match"}
+              </strong>
+              <span>
+                {expenses.length === 0
+                  ? "Record chemical purchases, salaries and rent to see your real profit."
+                  : "Try another period, category or search."}
+              </span>
+            </div>
+          ) : (
+            <table className="sh-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Expense</th>
+                  <th>Category</th>
+                  <th>Paid with</th>
+                  <th className="num">Amount</th>
+                  {isOwner && <th aria-label="Actions" />}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((exp) => {
+                  const info = categoryInfo(exp.category);
+                  return (
+                    <tr key={exp.id} className="sh-row is-static">
+                      <td className="sh-time">
+                        {formatShopDate(exp.date, calendarSystem)}
+                        <span className="sh-sub">{formatShopTime(exp.date)}</span>
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <td>
+                        <span className="sh-customer">
+                          {exp.title || "Expense"}
+                        </span>
+                        {exp.notes && (
+                          <span className="sh-sub ex-note">{exp.notes}</span>
+                        )}
+                      </td>
+                      <td>
+                        <span
+                          className={`ui-badge${info.badge ? ` ui-badge--${info.badge}` : ""}`}
+                        >
+                          {info.label}
+                        </span>
+                      </td>
+                      <td className="ex-method">{exp.paymentMethod || "Cash"}</td>
+                      <td className="num ex-amount">{money(exp.amount)}</td>
+                      {isOwner && (
+                        <td className="sh-actions">
+                          <button
+                            type="button"
+                            className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
+                            title="Edit expense"
+                            aria-label={`Edit ${exp.title}`}
+                            onClick={() => setEditingExpense(exp)}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
+                            title="Delete expense"
+                            aria-label={`Delete ${exp.title}`}
+                            onClick={() => {
+                              if (
+                                window.confirm(`Delete expense "${exp.title}"?`)
+                              )
+                                handleDeleteExpense(exp.id);
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {totals.total > 0 && (
+          <section className="ui-card db-card ex-split" aria-label="Spending by category">
+            <header className="db-card-head">
+              <div>
+                <h3>Where the money went</h3>
+                <p>Share of spending, {periodLabel}</p>
+              </div>
+            </header>
+            <ul className="db-mix">
+              {[...EXPENSE_CATEGORIES, OTHER]
+                .filter((c) => c.id !== "Other" || totals.byCategory.Other.amount > 0)
+                .map((c) => {
+                  const { amount, count } = totals.byCategory[c.id];
+                  const share = (amount / totals.total) * 100;
+                  return (
+                    <li key={c.id} style={{ "--mix-color": c.color }}>
+                      <div className="db-mix-main">
+                        <div className="db-mix-line">
+                          <span className="db-mix-name">{c.label}</span>
+                          <span className="db-mix-amount">
+                            {money(amount, 0)} <small>{currency}</small>
+                          </span>
+                        </div>
+                        <div className="db-mix-bar" aria-hidden="true">
+                          <span style={{ width: `${share}%` }} />
+                        </div>
+                        <div className="db-mix-meta">
+                          {share.toFixed(0)}% · {plural(count, "expense")}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
         )}
       </div>
 

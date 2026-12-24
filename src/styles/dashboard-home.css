@@ -215,11 +215,16 @@
 
 .db-chart {
   position: relative;
+  flex: 1 1 240px;
+  min-height: 240px;
   width: 100%;
   min-width: 0;
 }
 
+/* Out of the flow, so the chart follows its card and never props it open. */
 .db-chart svg {
+  position: absolute;
+  inset: 0;
   display: block;
   overflow: visible;
 }

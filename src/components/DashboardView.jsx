@@ -146,7 +146,7 @@ export default function DashboardView() {
       ...sales.map((s) => ({ kind: "sale", date: s.date, data: s })),
       ...expenses.map((e) => ({ kind: "expense", date: e.date, data: e })),
     ];
-    return items.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 7);
+    return items.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 20);
   }, [sales, expenses]);
 
 

@@ -2,50 +2,20 @@
    EXPENSES (ex-*); the list reuses the sh-table styles
    =================================================== */
 
-.ex-split {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 18px;
+.ex-body {
+  display: grid;
+  gap: 16px;
 }
 
-.ex-split-bar {
-  display: flex;
-  gap: 2px;
-  height: 10px;
-  border-radius: var(--radius-full);
-  overflow: hidden;
-  background: var(--bg-hover);
+.ex-body > * {
+  min-width: 0;
 }
 
-.ex-split-bar span {
-  height: 100%;
-  transition: width var(--transition-smooth);
-}
-
-.ex-split-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.ex-split-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ex-split-legend i {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-}
-
-.ex-split-legend strong {
-  color: var(--text-main);
-  font-variant-numeric: tabular-nums;
+/* Wide screens: the list and the breakdown share the row. */
+@media (min-width: 1281px) {
+  .ex-body:has(> .ex-split) {
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  }
 }
 
 .sh-row.is-static {

@@ -1,0 +1,75 @@
+/* ===================================================
+   FILLING THE SCREEN: on desktop every page is at least as tall as the window,
+   and its last row takes the height that is left.
+   =================================================== */
+
+@media (min-width: 1101px) {
+  .app-main-viewport {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 24px;
+  }
+
+  .app-main-viewport > :not([hidden]),
+  .sh-view:not([hidden]) {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rg-register,
+  .rg-overview,
+  .sh-history,
+  .sh-history > .sh-table-card,
+  .ex-body,
+  .inv-grid {
+    flex: 1 0 auto;
+  }
+
+  .sh-table-card:has(> .sh-empty),
+  .sh-table-card:has(> .pg-empty) {
+    display: grid;
+    place-content: center;
+  }
+
+  .db-row--chart {
+    flex: 1 0 auto;
+  }
+
+  .db-row--three {
+    flex: 1 0 auto;
+  }
+
+  /* Tanks stretch with their card. */
+  .db-tanks {
+    align-content: stretch;
+  }
+
+  .db-tank-vessel {
+    flex: 1 0 190px;
+    width: min(100%, 120px);
+  }
+
+  .db-drawer-body {
+    flex: 1;
+    align-content: space-between;
+  }
+
+  /* Long lists take the height of their row and scroll inside it. */
+  .db-activity {
+    flex: 1 1 0px;
+    min-height: 330px;
+    overflow-y: auto;
+  }
+
+  .rg-latest {
+    min-height: 210px;
+  }
+}
+
+/* Stacked layouts show the newest few instead of a scroll area. */
+@media (max-width: 1100px) {
+  .db-activity > li:nth-child(n + 8) {
+    display: none;
+  }
+}

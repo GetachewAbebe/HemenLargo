@@ -27,7 +27,7 @@ export default function SalesHubView({
   return (
     <div className="sh-wrapper animate-fade" hidden={!view}>
       {/* Both views stay mounted so an order in progress survives a look at the history. */}
-      <div hidden={view !== "register"}>
+      <div className="sh-view" hidden={view !== "register"}>
         <POSView
           products={products}
           sales={sales}
@@ -36,7 +36,7 @@ export default function SalesHubView({
           isActive={view === "register"}
         />
       </div>
-      <div hidden={view !== "records"}>
+      <div className="sh-view" hidden={view !== "records"}>
         <SalesView
           sales={sales}
           calendarSystem={config.calendarSystem}

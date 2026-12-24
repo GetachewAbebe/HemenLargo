@@ -4,6 +4,7 @@ import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
 import OrderItems from "./pos/OrderItems";
 import PaymentSection from "./pos/PaymentSection";
+import SalesOverview from "./pos/SalesOverview";
 import SaleOptions from "./pos/SaleOptions";
 import { createRecordId } from "../utils/ids";
 import { getProductSalePrice } from "../services/productPricing";
@@ -46,7 +47,7 @@ export default function POSView(props) {
   const currency = props.currency ?? context.currency;
   const onCompleteSale = props.onCompleteSale ?? context.handleCompleteSale;
   const isActive = props.isActive ?? true;
-  const { setActiveTab } = context;
+  const { setActiveTab, setActiveReceipt } = context;
 
   const [selectedId, setSelectedId] = useState(null);
   const [litersInput, setLitersInput] = useState("");
@@ -453,6 +454,16 @@ export default function POSView(props) {
           </button>
         </div>
       </section>
+
+      <SalesOverview
+        sales={sales}
+        products={products}
+        currency={currency}
+        calendarSystem={context.config?.calendarSystem || "ethiopian"}
+        now={now}
+        onSelectReceipt={setActiveReceipt}
+        onOpenHistory={() => setActiveTab("history")}
+      />
     </div>
   );
 }

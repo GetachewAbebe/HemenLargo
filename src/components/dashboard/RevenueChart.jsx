@@ -1,6 +1,6 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 
-const HEIGHT = 240;
+const MIN_HEIGHT = 240;
 const PAD = { top: 12, right: 8, bottom: 28, left: 48 };
 
 const compact = (value) =>
@@ -21,30 +21,31 @@ function niceMax(value) {
   return step * TICK_COUNT;
 }
 
-function useWidth(ref) {
-  const [width, setWidth] = useState(640);
+function useSize(ref) {
+  const [size, setSize] = useState({ width: 640, height: MIN_HEIGHT });
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return undefined;
-    const update = () => setWidth(node.clientWidth || 640);
+    const update = () =>
+      setSize({ width: node.clientWidth || 640, height: Math.max(MIN_HEIGHT, node.clientHeight) });
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
   }, [ref]);
-  return width;
+  return size;
 }
 
 /** Single-series revenue bar chart with a per-bar hover tooltip. */
 export default function RevenueChart({ data, currency, emptyText = "No sales in this period yet." }) {
   const wrapRef = useRef(null);
-  const width = useWidth(wrapRef);
+  const { width, height } = useSize(wrapRef);
   const [hover, setHover] = useState(null);
   const gradientId = `db-bar-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const max = niceMax(Math.max(0, ...data.map((d) => d.revenue)));
   const plotW = Math.max(10, width - PAD.left - PAD.right);
-  const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const plotH = height - PAD.top - PAD.bottom;
   const slot = plotW / Math.max(1, data.length);
   const barW = Math.max(4, Math.min(36, slot * 0.62));
   const ticks = Array.from({ length: TICK_COUNT + 1 }, (_, i) => (max / TICK_COUNT) * i);
@@ -55,7 +56,7 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
 
   return (
     <div className="db-chart" ref={wrapRef} onMouseLeave={() => setHover(null)}>
-      <svg width={width} height={HEIGHT} role="img" aria-label="Revenue over time">
+      <svg width={width} height={height} role="img" aria-label="Revenue over time">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#14b8a6" />
@@ -94,7 +95,7 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
                 />
               )}
               {i % labelEvery === 0 && (
-                <text className="db-chart-axis" x={cx} y={HEIGHT - 8} textAnchor="middle">
+                <text className="db-chart-axis" x={cx} y={height - 8} textAnchor="middle">
                   {d.label}
                 </text>
               )}

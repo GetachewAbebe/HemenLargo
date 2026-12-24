@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSalesSeries,
+  dailyLiters,
   filterByWindow,
   getPeriodRange,
   openDebtsByDue,
@@ -111,6 +112,29 @@ describe("buildSalesSeries", () => {
     const series = buildSalesSeries([sale(at(2026, 12, 20), 100), sale(at(2026, 11, 20), 50)], "all", now, "gregorian");
     expect(series.at(-1).revenue).toBe(100);
     expect(series.at(-2).revenue).toBe(50);
+  });
+});
+
+describe("dailyLiters", () => {
+  const now = new Date(2026, 11, 24, 10);
+  const line = (date, productId, name, liters) => ({ date, items: [{ productId, name, liters }] });
+
+  it("adds up one product per day and ends today", () => {
+    const days = dailyLiters(
+      [
+        line(at(2026, 12, 24, 9), "a", "Largo", 2),
+        line(at(2026, 12, 24, 10), "old-id", "ፈሳሽ ሳሙና (Largo)", 1.5),
+        line(at(2026, 12, 24, 10), "b", "Berekina", 9),
+        line(at(2026, 12, 11), "a", "Largo", 4),
+        line(at(2026, 12, 10), "a", "Largo", 7),
+      ],
+      { id: "a", name: "Largo" },
+      now,
+    );
+    expect(days).toHaveLength(14);
+    expect(days.at(-1).liters).toBe(3.5);
+    expect(days[0].liters).toBe(4);
+    expect(days.reduce((sum, d) => sum + d.liters, 0)).toBe(7.5);
   });
 });
 

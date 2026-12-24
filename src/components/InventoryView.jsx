@@ -6,6 +6,8 @@ import ProductCard from "./inventory/ProductCard";
 import RestockModal from "./inventory/RestockModal";
 import AddProductModal from "./inventory/AddProductModal";
 import EditProductModal from "./inventory/EditProductModal";
+import { useNow } from "../hooks/useNow";
+import { dailyLiters } from "../services/dashboardStats";
 import { calculateInventoryMetrics } from "../services/inventoryService";
 import { createRecordId } from "../utils/ids";
 import { BEREKINA, LARGO, amharicCategory, amharicName, missingProductNames, productSearchText } from "../utils/productName";
@@ -19,6 +21,10 @@ export default function InventoryView(props) {
   const onDeleteProduct = props.onDeleteProduct ?? context.handleDeleteProduct;
   const onRestockLiters = props.onRestockLiters ?? context.handleRestockLiters;
   const onCorrectStock = props.onCorrectStock ?? context.handleCorrectStock;
+
+  const sales = context.sales;
+  const calendarSystem = context.config?.calendarSystem || "ethiopian";
+  const now = useNow(60_000);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -67,8 +73,12 @@ export default function InventoryView(props) {
     return ["All", ...Array.from(set)];
   }, [products]);
 
+  // With one ላርጎ and one በረኪና there is nothing to search for.
+  const canSearch = products.length > 2;
+
   // Filtered products
   const filteredProducts = useMemo(() => {
+    if (!canSearch) return products;
     const q = (searchQuery || "").toLowerCase();
     return products.filter((p) => {
       const matchSearch =
@@ -78,7 +88,11 @@ export default function InventoryView(props) {
       const matchCat = categoryFilter === "All" || amharicCategory(p.category) === categoryFilter;
       return matchSearch && matchCat;
     });
-  }, [products, searchQuery, categoryFilter]);
+  }, [products, canSearch, searchQuery, categoryFilter]);
+  const daysByProduct = useMemo(
+    () => new Map(products.map((p) => [p.id, dailyLiters(sales, p, now, 14, calendarSystem)])),
+    [products, sales, now, calendarSystem],
+  );
 
   // Restock Open
   const handleOpenRestock = (product) => {
@@ -213,39 +227,43 @@ export default function InventoryView(props) {
         ))}
       </div>
 
-      <div className="sh-toolbar">
-        <div className="rg-search sh-search">
-          <Search size={17} aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Search by name or scent"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search products"
-          />
+      {(canSearch || missingNames.length > 0) && (
+        <div className="sh-toolbar">
+          {canSearch && (
+            <div className="rg-search sh-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                placeholder="Search by name or scent"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search products"
+              />
+            </div>
+          )}
+          {canSearch && categories.length > 2 && (
+            <div className="rg-segment" role="radiogroup" aria-label="Category">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={categoryFilter === c}
+                  className={categoryFilter === c ? "is-selected" : ""}
+                  onClick={() => setCategoryFilter(c)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+          {missingNames.length > 0 && (
+            <button type="button" className="ui-btn ui-btn--primary pg-toolbar-end" onClick={openAdd}>
+              <PackagePlus size={17} /> Add product
+            </button>
+          )}
         </div>
-        {categories.length > 2 && (
-          <div className="rg-segment" role="radiogroup" aria-label="Category">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={categoryFilter === c}
-                className={categoryFilter === c ? "is-selected" : ""}
-                onClick={() => setCategoryFilter(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-        )}
-        {missingNames.length > 0 && (
-          <button type="button" className="ui-btn ui-btn--primary pg-toolbar-end" onClick={openAdd}>
-            <PackagePlus size={17} /> Add product
-          </button>
-        )}
-      </div>
+      )}
 
       {filteredProducts.length === 0 ? (
         <div className="ui-card pg-empty">
@@ -268,6 +286,7 @@ export default function InventoryView(props) {
             <ProductCard
               key={p.id}
               product={p}
+              days={daysByProduct.get(p.id)}
               currency={currency}
               onRefill={handleOpenRestock}
               onEdit={handleOpenEdit}

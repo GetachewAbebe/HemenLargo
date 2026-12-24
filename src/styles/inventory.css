@@ -4,7 +4,7 @@
 
 .inv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -15,6 +15,7 @@
   gap: 16px;
   padding: 18px;
   overflow: hidden;
+  container-type: inline-size;
   transition: box-shadow var(--transition-normal), transform var(--transition-normal);
 }
 
@@ -223,4 +224,131 @@
 
 .inv-card-stock strong {
   color: color-mix(in srgb, var(--tile-color) 55%, var(--text-main));
+}
+
+/* ---------- Liters sold per day ---------- */
+
+.inv-card-pace {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.inv-days {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inv-days h4 {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.inv-days-plot {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 150px;
+}
+
+.inv-day {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.inv-day-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: 20px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.inv-day-bar {
+  position: relative;
+  width: min(62%, 36px);
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--tile-color);
+}
+
+.inv-day-bar b {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.inv-day small {
+  margin-top: 5px;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.inv-day-tip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--text-main);
+  color: #fff;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+
+.inv-day-tip.is-first {
+  left: 0;
+  transform: none;
+}
+
+.inv-day-tip.is-last {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.inv-day:hover .inv-day-tip {
+  opacity: 1;
+}
+
+.inv-day:hover .inv-day-track {
+  background: color-mix(in srgb, var(--tile-color) 7%, transparent);
+}
+
+.inv-days-empty {
+  position: absolute;
+  inset: 0 0 22px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+@container (min-width: 520px) {
+  .inv-card-prices:not(.inv-card-pace) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 380px) {
+  .inv-day:nth-child(even) small {
+    visibility: hidden;
+  }
 }

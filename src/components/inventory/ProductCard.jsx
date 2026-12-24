@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, Droplets, Pencil, Plus, Trash2 } from "lucide-react";
+import DailyLiters from "./DailyLiters";
 import { amharicName } from "../../utils/productName";
 
 const TANK_CAPACITY_LITERS = 600;
@@ -7,7 +8,7 @@ const TANK_CAPACITY_LITERS = 600;
 const fmt = (value, digits = 2) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-export default function ProductCard({ product, currency, onRefill, onEdit, onDelete }) {
+export default function ProductCard({ product, days, currency, onRefill, onEdit, onDelete }) {
   const stock = Number(product.stockLiters) || 0;
   const cost = Number(product.costPerLiter) || 0;
   const price = Number(product.pricePerLiter) || 0;
@@ -19,6 +20,12 @@ export default function ProductCard({ product, currency, onRefill, onEdit, onDel
   const marginPct = price > 0 ? (margin / price) * 100 : 0;
   const level = Math.min(100, (stock / Math.max(TANK_CAPACITY_LITERS, stock)) * 100);
   const alertAt = Math.min(100, (minAlert / Math.max(TANK_CAPACITY_LITERS, stock)) * 100);
+
+  const soldToday = days.at(-1).liters;
+  const soldRecently = days.reduce((sum, day) => sum + day.liters, 0);
+  // Averaged from the first day with a sale, so a new product isn't shown as lasting for years.
+  const sellingDays = days.length - days.findIndex((day) => day.liters > 0);
+  const daysLeft = soldRecently > 0 ? Math.floor(stock / (soldRecently / sellingDays)) : null;
 
   let status = { label: "In stock", tone: "emerald" };
   if (isEmpty) status = { label: "Empty", tone: "rose" };
@@ -54,6 +61,29 @@ export default function ProductCard({ product, currency, onRefill, onEdit, onDel
           <span>{fmt(product.soldLiters, 1)} L sold in total</span>
         </div>
       </div>
+
+      <dl className="inv-card-prices inv-card-pace">
+        <div>
+          <dt>Sold today</dt>
+          <dd>
+            {fmt(soldToday, 1)} <small>L</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Last {days.length} days</dt>
+          <dd>
+            {fmt(soldRecently, 1)} <small>L</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Tank lasts about</dt>
+          <dd>
+            {daysLeft === null ? "–" : daysLeft.toLocaleString("en-US")} <small>{daysLeft === 1 ? "day" : "days"}</small>
+          </dd>
+        </div>
+      </dl>
+
+      <DailyLiters name={amharicName(product)} days={days} />
 
       <dl className="inv-card-prices">
         <div>

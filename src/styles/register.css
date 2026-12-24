@@ -55,6 +55,9 @@
 /* ---------- Sale registration form ---------- */
 
 .rg-register {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   width: 100%;
 }
 
@@ -105,7 +108,7 @@
 
 .rg-picks {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
 }
 
@@ -691,6 +694,8 @@
 }
 
 .sh-table-card {
+  /* Keeps the hidden screen-reader labels inside, so the page can't scroll sideways. */
+  position: relative;
   overflow: hidden;
 }
 
@@ -941,10 +946,6 @@
 /* ---------- Compact register additions ---------- */
 
 @media (max-width: 1100px) {
-  .rg-register {
-    max-width: 760px;
-  }
-
   .rg-form-body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1086,7 +1087,7 @@
 }
 
 .rg-picks {
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 
 .rg-pick {
@@ -1191,4 +1192,105 @@
 
 .rg-checkout .rg-complete:disabled .rg-complete-kbd {
   background: rgba(255, 255, 255, 0.18);
+}
+
+
+/* ---------- Below the form: today's totals and the latest receipts ---------- */
+
+.rg-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 16px;
+}
+
+.rg-today-products,
+.rg-today-payments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rg-today-products {
+  flex: 1;
+}
+
+.rg-today-products li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--tile-color) 9%, var(--bg-surface));
+}
+
+.rg-today-products span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.rg-today-products i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tile-color);
+}
+
+.rg-today-products strong {
+  font-family: var(--font-heading);
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+
+.rg-today-products small {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.rg-today-payments > div {
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.rg-today-payments dt {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.rg-today-payments dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-latest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  column-gap: 16px;
+  align-content: start;
+}
+
+@media (max-width: 960px) {
+  .rg-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phones: the two products side by side, the date under them. */
+@media (max-width: 720px) {
+  .rg-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rg-picks > .eth-date--card {
+    grid-column: 1 / -1;
+  }
 }

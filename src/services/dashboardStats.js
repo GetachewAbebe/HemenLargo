@@ -2,6 +2,7 @@
 // They take `now` as an argument so they stay deterministic and testable.
 import { isStockPurchase } from "../components/expenses/expenseCategories";
 import { toEthiopianDate, toGregorianDate } from "../utils/ethiopianDate";
+import { amharicName } from "../utils/productName";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -180,6 +181,30 @@ export function buildSalesSeries(sales, period, now = new Date(), calendarSystem
   // Drop leading empty months so a young shop doesn't see a mostly blank chart.
   const firstUsed = buckets.findIndex((b) => b.count > 0);
   return firstUsed > 0 ? buckets.slice(Math.min(firstUsed, buckets.length - 3)) : buckets;
+}
+
+/** Liters of one product sold on each of the last `count` days, oldest first, ending today. */
+export function dailyLiters(sales = [], product, now = new Date(), count = 14, calendarSystem = "ethiopian") {
+  const first = addDays(startOfDay(now), 1 - count);
+  const days = Array.from({ length: count }, (_, i) => {
+    const date = addDays(first, i);
+    return {
+      key: date.getTime(),
+      label: weekdayLabel(date),
+      detail: `${weekdayLabel(date)}, ${dayLabel(date, calendarSystem)}`,
+      liters: 0,
+    };
+  });
+  const byKey = new Map(days.map((day) => [day.key, day]));
+  const name = amharicName(product);
+  sales.forEach((sale) => {
+    const day = byKey.get(startOfDay(new Date(sale.date)).getTime());
+    if (!day) return;
+    (sale.items || []).forEach((item) => {
+      if (item.productId === product.id || amharicName(item) === name) day.liters += Number(item.liters) || 0;
+    });
+  });
+  return days;
 }
 
 export function paymentMix(sales = []) {
