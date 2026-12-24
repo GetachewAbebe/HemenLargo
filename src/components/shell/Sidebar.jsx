@@ -94,7 +94,9 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
                 onClick={() => go(item.id)}
                 title={`${item.label} (${item.key})`}
               >
-                <Icon size={19} strokeWidth={active ? 2.2 : 1.9} aria-hidden="true" />
+                <span className="sidebar-icon" aria-hidden="true">
+                  <Icon size={20} strokeWidth={active ? 2.3 : 1.9} />
+                </span>
                 <span className="sidebar-link-label">{item.label}</span>
                 {badge && (
                   <span className={`sidebar-count sidebar-count--${badge.tone}`} title={badge.title}>

@@ -625,3 +625,189 @@ body {
     display: none;
   }
 }
+
+/* ---------- Sidebar look: jewel gradient, open page flows out of the panel ---------- */
+
+.app-sidebar {
+  --tab-curve: 20px;
+  gap: 26px;
+  padding: 24px 16px 18px;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  background:
+    radial-gradient(340px 300px at 105% -4%, rgba(45, 212, 191, 0.24), transparent 70%),
+    radial-gradient(420px 380px at -20% 104%, rgba(14, 116, 144, 0.36), transparent 70%),
+    linear-gradient(168deg, #0a4f4b 0%, #07383d 42%, #04202c 100%);
+  box-shadow: none;
+}
+
+.app-sidebar .sidebar-brand {
+  gap: 14px;
+}
+
+.app-sidebar .sidebar-logo {
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #5eead4, #14b8a6 50%, #0891b2);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 14px 26px -10px rgba(2, 30, 38, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.app-sidebar .sidebar-logo svg {
+  width: 27px;
+  height: 27px;
+}
+
+.app-sidebar .sidebar-brand-name {
+  font-size: 1.6rem;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.app-sidebar .sidebar-brand-shop,
+.app-sidebar .sidebar-profile-status:not(.is-error) {
+  color: rgba(224, 255, 249, 0.82);
+}
+
+/* Links share the panel's height, so tall screens get a fuller menu. */
+.app-sidebar .sidebar-nav {
+  flex: 1 1 auto;
+  gap: 8px;
+}
+
+.app-sidebar .sidebar-link {
+  flex: 1 1 48px;
+  min-height: 48px;
+  max-height: 66px;
+  height: auto;
+  gap: 14px;
+  padding: 0 14px 0 8px;
+  border-radius: 18px;
+  color: rgba(236, 255, 252, 0.88);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.sidebar-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.app-sidebar .sidebar-link:not(.is-active):hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.app-sidebar .sidebar-link:not(.is-active):hover .sidebar-icon {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.06);
+}
+
+/* The open section takes the page's own color and runs into it. */
+.app-sidebar .sidebar-link.is-active {
+  margin-right: -16px;
+  padding-right: 30px;
+  border-radius: 20px 0 0 20px;
+  background: var(--bg-main);
+  box-shadow: none;
+  color: #0b4f4b;
+  font-weight: 800;
+}
+
+.app-sidebar .sidebar-link.is-active .sidebar-icon {
+  background: linear-gradient(145deg, #14b8a6, #0e7490);
+  box-shadow: 0 8px 16px -6px rgba(13, 148, 136, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.app-sidebar .sidebar-link.is-active svg {
+  color: #fff;
+}
+
+.app-sidebar .sidebar-link.is-active::before,
+.app-sidebar .sidebar-link.is-active::after {
+  content: "";
+  position: absolute;
+  left: auto;
+  right: 0;
+  width: var(--tab-curve);
+  height: var(--tab-curve);
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.app-sidebar .sidebar-link.is-active::before {
+  top: calc(-1 * var(--tab-curve));
+  bottom: auto;
+  background: radial-gradient(circle at 0 0, transparent calc(var(--tab-curve) - 0.5px), var(--bg-main) var(--tab-curve));
+}
+
+.app-sidebar .sidebar-link.is-active::after {
+  top: auto;
+  bottom: calc(-1 * var(--tab-curve));
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--tab-curve) - 0.5px), var(--bg-main) var(--tab-curve));
+}
+
+.app-sidebar .sidebar-profile .sidebar-avatar {
+  width: 46px;
+  height: 46px;
+  font-size: 0.95rem;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55), 0 10px 20px -8px rgba(2, 30, 38, 0.7);
+}
+
+.app-sidebar .sidebar-user-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.app-sidebar .sidebar-avatar-dot {
+  border-color: #062c38;
+}
+
+.app-sidebar :is(.sidebar-link, .sidebar-profile, .sidebar-brand):focus-visible {
+  outline: 2px solid #99f6e4;
+  outline-offset: -3px;
+}
+
+.app-sidebar .sidebar-link.is-active:focus-visible {
+  outline-color: var(--primary);
+}
+
+@media (max-width: 1100px) {
+  .app-sidebar {
+    --tab-curve: 14px;
+    padding: 18px 12px 14px;
+  }
+
+  .app-sidebar .sidebar-logo {
+    width: 46px;
+    height: 46px;
+  }
+
+  .app-sidebar .sidebar-link {
+    width: 52px;
+    padding: 0;
+  }
+
+  .app-sidebar .sidebar-link.is-active {
+    width: 58px;
+    margin-right: -12px;
+    padding: 0 6px 0 0;
+    align-self: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar .sidebar-link:hover .sidebar-icon {
+    transform: none;
+  }
+}
