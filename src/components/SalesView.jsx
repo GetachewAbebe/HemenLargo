@@ -112,12 +112,12 @@ export default function SalesView({
   const exportCsv = () => {
     if (!filtered.length) return;
     soundFX.playPop();
-    const header = ["Receipt", "Date", "Ethiopian date", "Customer", "Phone", "Payment", "Items", "Liters", "Subtotal", "Discount", "Total", "Profit"];
+    const header = ["Receipt", "Date", "Time", "Customer", "Phone", "Payment", "Items", "Liters", "Subtotal", "Discount", "Total", "Profit"];
     const rows = filtered.map((sale) =>
       [
         csvCell(sale.id),
-        csvCell(new Date(sale.date).toLocaleString("en-US")),
         csvCell(formatEthiopianDate(sale.date, "latinShort")),
+        csvCell(formatShopTime(sale.date)),
         csvCell(sale.customerName || "Walk-in Customer"),
         csvCell(sale.customerPhone === "N/A" ? "" : sale.customerPhone),
         csvCell(sale.paymentMethod),

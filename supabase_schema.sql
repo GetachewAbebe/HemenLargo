@@ -962,3 +962,6 @@ BEGIN
   END LOOP;
 END;
 $$;
+
+-- Make the API see new or changed functions right away (avoids "not in the schema cache").
+NOTIFY pgrst, 'reload schema';

@@ -4,7 +4,7 @@ import { exportAllDataAsJSON } from "../utils/storage";
 import { soundFX } from "../utils/audio";
 import { formatEthiopianDate } from "../utils/ethiopianDate";
 import { useApp } from "../context";
-import { localDateKey } from "../services/formatters";
+import { formatShopDate, formatShopTime, localDateKey } from "../services/formatters";
 
 const OPERATION_LABELS = {
   sale: "Sale",
@@ -358,7 +358,9 @@ function SyncSection() {
                   <strong>{OPERATION_LABELS[issue.type] || issue.type}</strong>
                   <span>{describeOperation(issue, currency)}</span>
                   <span className="set-issue-error">{issue.error}</span>
-                  <span className="set-issue-date">{new Date(issue.createdAt).toLocaleString()}</span>
+                  <span className="set-issue-date">
+                    {formatShopDate(issue.createdAt)} · {formatShopTime(issue.createdAt)}
+                  </span>
                 </div>
                 <div className="set-issue-actions">
                   <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => retrySyncIssue(issue.id)}>
