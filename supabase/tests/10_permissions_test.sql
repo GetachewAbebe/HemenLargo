@@ -49,6 +49,10 @@ SELECT restock_product('r1', 'p1', 10, 90);
 SELECT pg_temp.expect((SELECT stock_liters = 60 AND cost_per_liter = 65 FROM products WHERE id = 'p1'),
   'restock adds liters once even when retried, blending cost per liter');
 
+-- One of each product, whatever name it is written with.
+SELECT pg_temp.expect_error($$SELECT upsert_product('{"id":"p1b","name":"ፈሳሽ ሳሙና","price_per_liter":1}')$$,
+  'products_one_of_each_idx');
+
 -- Stock corrections can lower a tank, count once when retried, and are audited.
 SELECT correct_product_stock('c1', 'p1', -10);
 SELECT correct_product_stock('c1', 'p1', -10);

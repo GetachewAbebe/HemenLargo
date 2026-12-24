@@ -405,6 +405,33 @@ CREATE INDEX IF NOT EXISTS debts_shop_created_idx ON debts (shop_id, created_at 
 -- Used by the debt_payments -> debts foreign key (cascade on debt delete) and payment lookups.
 CREATE INDEX IF NOT EXISTS debt_payments_shop_debt_idx ON debt_payments (shop_id, debt_id);
 
+-- Which of the shop's two products a row is, however its name was written; NULL for others.
+CREATE OR REPLACE FUNCTION product_kind(p_name TEXT, p_local_name TEXT, p_id TEXT)
+RETURNS TEXT
+LANGUAGE SQL
+IMMUTABLE
+AS $$
+  SELECT CASE
+    WHEN p_name ~* 'bere?kina|bari?kina|በረኪና' THEN 'በረኪና'
+    WHEN p_name ~* 'largo|ላርጎ|ፈሳሽ ሳሙና' THEN 'ላርጎ'
+    WHEN p_local_name ~* 'bere?kina|bari?kina|በረኪና' THEN 'በረኪና'
+    WHEN p_local_name ~* 'largo|ላርጎ|ፈሳሽ ሳሙና' THEN 'ላርጎ'
+    WHEN p_id = 'prod-berekina' THEN 'በረኪና'
+    WHEN p_id = 'prod-largo' THEN 'ላርጎ'
+  END
+$$;
+
+-- A shop has one ላርጎ and one በረኪና. Skipped while duplicates exist; remove them first with
+-- supabase/patches/one_largo_one_berekina.sql.
+DO $$
+BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS products_one_of_each_idx
+    ON public.products (shop_id, public.product_kind(name, local_name, id));
+EXCEPTION WHEN unique_violation THEN
+  RAISE WARNING 'Duplicate products found: run supabase/patches/one_largo_one_berekina.sql';
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION write_audit_log(p_shop_id UUID, p_action TEXT, p_table TEXT, p_record_id TEXT, p_details JSONB)
 RETURNS VOID
 LANGUAGE SQL
