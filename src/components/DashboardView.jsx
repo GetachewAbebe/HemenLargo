@@ -39,8 +39,10 @@ const EMPTY_ARR = [];
 // Profit is a monthly result: Today and 7 days show the month so far.
 const PROFIT = {
   month: { label: "Profit this month", compare: "last month" },
-  all: { label: "Profit, all time", compare: null },
+  all: { label: "Profit all time", compare: null },
 };
+// Ends the card titles, so it is always clear which days the numbers cover.
+const CARD_PERIOD = { today: "today", week: "in 7 days", month: "this month", all: "all time" };
 // The chart never goes below one bar per day, so "Today" shows the week it belongs to.
 const CHART = {
   today: { series: "week", title: "Sales per day", text: "Last 7 days" },
@@ -86,7 +88,7 @@ export default function DashboardView() {
   const calendarSystem = config.calendarSystem || "ethiopian";
 
   const now = useNow(60_000);
-  const [period, setPeriod] = useState("today");
+  const [period, setPeriod] = useState("month");
   const [view, setView] = useState("overview");
   const [showPlanner, setShowPlanner] = useState(false);
 
@@ -195,7 +197,7 @@ export default function DashboardView() {
           hero
           icon={Wallet}
           tone="var(--primary)"
-          label="Total sales"
+          label={`Total sales ${CARD_PERIOD[period]}`}
           value={money(current.revenue)}
           unit={currency}
           sub={`${current.count} ${current.count === 1 ? "sale" : "sales"} · avg ${money(avgSale, 0)}`}
@@ -204,7 +206,7 @@ export default function DashboardView() {
         <StatCard
           icon={ReceiptText}
           tone="var(--accent-rose)"
-          label="Expenses"
+          label={`Expenses ${CARD_PERIOD[period]}`}
           value={money(current.expenses)}
           unit={currency}
           sub={`${periodExpenses.length} ${periodExpenses.length === 1 ? "expense" : "expenses"}`}
@@ -213,7 +215,7 @@ export default function DashboardView() {
         <StatCard
           icon={Droplets}
           tone="var(--accent-cyan)"
-          label="Liters sold"
+          label={`Liters sold ${CARD_PERIOD[period]}`}
           value={liters(current.liters)}
           unit="L"
           sub={`${liters(litersInTanks)} L left in tanks`}
