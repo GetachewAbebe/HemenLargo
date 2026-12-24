@@ -246,31 +246,39 @@ export const fetchSupabaseConfig = async () => {
   };
 };
 
-export const recordSaleInSupabase = async (sale) => {
+const toSalePayload = (sale) => {
   const totalAmount = Number(sale.total ?? sale.total_amount) || 0;
-  const { error, status } = await requireClient().rpc("record_sale", {
-    p_sale: {
-      id: sale.id,
-      invoice_number: sale.id?.replace("REC-", "INV-") || sale.id,
-      date: sale.date,
-      customer_name: sale.customerName,
-      customer_phone: sale.customerPhone,
-      payment_method: sale.paymentMethod,
-      items: sale.items || [],
-      subtotal: sale.subtotal,
-      discount: sale.discount,
-      total: totalAmount,
-      total_liters: sale.totalLiters,
-      total_cost: sale.items?.reduce((total, item) => total + (Number(item.totalCost) || 0), 0) || 0,
-      profit: sale.profit,
-      cash_tendered: sale.cashTendered,
-      change_due: sale.changeDue,
-      note: sale.note,
-      credit_due_date: sale.creditDueDate,
-      debt_id: sale.paymentMethod === "Credit" ? `debt-${sale.id.replace("REC-", "")}` : null,
-      status: sale.status,
-    },
-  });
+  return {
+    id: sale.id,
+    invoice_number: sale.id?.replace("REC-", "INV-") || sale.id,
+    date: sale.date,
+    customer_name: sale.customerName,
+    customer_phone: sale.customerPhone,
+    payment_method: sale.paymentMethod,
+    items: sale.items || [],
+    subtotal: sale.subtotal,
+    discount: sale.discount,
+    total: totalAmount,
+    total_liters: sale.totalLiters,
+    total_cost: sale.items?.reduce((total, item) => total + (Number(item.totalCost) || 0), 0) || 0,
+    profit: sale.profit,
+    cash_tendered: sale.cashTendered,
+    change_due: sale.changeDue,
+    note: sale.note,
+    credit_due_date: sale.creditDueDate,
+    debt_id: sale.paymentMethod === "Credit" ? `debt-${sale.id.replace("REC-", "")}` : null,
+    status: sale.status,
+  };
+};
+
+export const recordSaleInSupabase = async (sale) => {
+  const { error, status } = await requireClient().rpc("record_sale", { p_sale: toSalePayload(sale) });
+  if (error) throw withStatus(error, status);
+};
+
+// Owner-only. The server moves stock by the net change per product.
+export const updateSaleInSupabase = async (sale) => {
+  const { error, status } = await requireClient().rpc("update_sale", { p_sale: toSalePayload(sale) });
   if (error) throw withStatus(error, status);
 };
 
@@ -334,19 +342,28 @@ export const deleteProductFromSupabase = async (productId) => {
   if (error) throw withStatus(error, status);
 };
 
+const toExpensePayload = (expense) => ({
+  id: expense.id,
+  title: expense.title,
+  category: expense.category || "Supplies",
+  amount: Number(expense.amount) || 0,
+  payment_method: expense.paymentMethod || "Cash",
+  date: expense.date || new Date().toISOString(),
+  note: expense.notes || "",
+  notes: expense.notes || "",
+});
+
 export const recordExpenseInSupabase = async (expense) => {
-  const payload = {
-    id: expense.id,
-    title: expense.title,
-    category: expense.category || "Supplies",
-    amount: Number(expense.amount) || 0,
-    payment_method: expense.paymentMethod || "Cash",
-    date: expense.date || new Date().toISOString(),
-    note: expense.notes || "",
-    notes: expense.notes || "",
-  };
+  const payload = toExpensePayload(expense);
   // Insert-only: expenses are never edited, and cashiers may add but not change them.
   const { error, status } = await requireClient().from("expenses").upsert(payload, { onConflict: "shop_id,id", ignoreDuplicates: true });
+  if (error) throw withStatus(error, status);
+};
+
+// Owner-only (row-level security). The row's id and shop never change.
+export const updateExpenseInSupabase = async (expense) => {
+  const { id, ...changes } = toExpensePayload(expense);
+  const { error, status } = await requireClient().from("expenses").update(changes).eq("id", id);
   if (error) throw withStatus(error, status);
 };
 
@@ -437,6 +454,8 @@ export const runCloudOperation = async (operation) => {
   switch (operation.type) {
     case "sale":
       return recordSaleInSupabase(operation.payload);
+    case "sale_update":
+      return updateSaleInSupabase(operation.payload);
     case "void_sale":
       return voidSaleInSupabase(operation.payload.saleId);
     case "clear_sales":
@@ -451,6 +470,8 @@ export const runCloudOperation = async (operation) => {
       return deleteProductFromSupabase(operation.payload.productId);
     case "expense_upsert":
       return recordExpenseInSupabase(operation.payload);
+    case "expense_update":
+      return updateExpenseInSupabase(operation.payload);
     case "expense_delete":
       return deleteExpenseFromSupabase(operation.payload.expenseId);
     case "debt_upsert":

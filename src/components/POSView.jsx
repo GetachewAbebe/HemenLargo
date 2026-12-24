@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, TriangleAlert, UserRound } from "lucide-react";
+import { CalendarDays, Plus, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
 import OrderItems from "./pos/OrderItems";
@@ -8,7 +8,7 @@ import SaleOptions from "./pos/SaleOptions";
 import { createRecordId } from "../utils/ids";
 import { getProductSalePrice } from "../services/productPricing";
 import { formatSignedAmount, localDateKey } from "../services/formatters";
-import { calculateCartTotals } from "../services/saleService";
+import { buildSaleLine, calculateCartTotals } from "../services/saleService";
 import { OWN_BOTTLE_DISCOUNT } from "../constants/containers";
 import { useNow } from "../hooks/useNow";
 
@@ -20,29 +20,21 @@ function generateReceiptId() {
   return createRecordId(`REC-${datePart}`);
 }
 
-const currentTimeStr = () => {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+// A back-dated sale keeps the current time of day on the chosen day.
+const saleDateFor = (dayKey) => {
+  const nowDate = new Date();
+  if (!dayKey) return nowDate;
+  const [year, month, day] = dayKey.split("-").map(Number);
+  return new Date(year, month - 1, day, nowDate.getHours(), nowDate.getMinutes(), nowDate.getSeconds());
 };
 
-const money = (value) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (value) =>
+  value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
-// Builds a cart line for `liters` of `product`, priced with its 1 L / 0.5 L prices.
-const cartLine = (product, liters) => {
-  const totalPrice = getProductSalePrice(product, liters);
-  return {
-    productId: product.id,
-    name: product.name,
-    localName: product.localName,
-    pricePerLiter: Number((totalPrice / liters).toFixed(2)),
-    costPerLiter: product.costPerLiter,
-    liters: Number(liters.toFixed(2)),
-    totalPrice,
-    totalCost: Number((liters * product.costPerLiter).toFixed(2)),
-    color: product.color,
-    scent: product.scent,
-  };
-};
+const cartLine = buildSaleLine;
 
 export default function POSView(props) {
   const context = useApp();
@@ -51,7 +43,7 @@ export default function POSView(props) {
   const currency = props.currency ?? context.currency;
   const onCompleteSale = props.onCompleteSale ?? context.handleCompleteSale;
   const isActive = props.isActive ?? true;
-  const { setActiveTab, config } = context;
+  const { setActiveTab } = context;
 
   const [selectedId, setSelectedId] = useState(null);
   const [litersInput, setLitersInput] = useState("");
@@ -65,9 +57,8 @@ export default function POSView(props) {
   const [ownBottle, setOwnBottle] = useState(false);
   const [note, setNote] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [dateMode, setDateMode] = useState("today"); // 'today' | 'yesterday' | 'custom'
-  const [customDate, setCustomDate] = useState(() => localDateKey());
-  const [customTime, setCustomTime] = useState(currentTimeStr);
+  // null = today (follows the clock past midnight); otherwise a "YYYY-MM-DD" back-date.
+  const [saleDay, setSaleDay] = useState(null);
 
   const recentCustomers = useMemo(() => {
     const map = new Map();
@@ -80,10 +71,7 @@ export default function POSView(props) {
     return Array.from(map.entries());
   }, [sales]);
 
-  const litersInOrder = useMemo(
-    () => Object.fromEntries(cart.map((item) => [item.productId, item.liters])),
-    [cart]
-  );
+  const litersInOrder = useMemo(() => Object.fromEntries(cart.map((item) => [item.productId, item.liters])), [cart]);
 
   // The product being added; falls back to the first one with stock left.
   const selectedProduct = useMemo(() => {
@@ -126,7 +114,7 @@ export default function POSView(props) {
     setCart((prev) =>
       prev.some((item) => item.productId === product.id)
         ? prev.map((item) => (item.productId === product.id ? cartLine(product, newTotal) : item))
-        : [...prev, cartLine(product, qty)]
+        : [...prev, cartLine(product, qty)],
     );
     return true;
   };
@@ -146,7 +134,7 @@ export default function POSView(props) {
     setCart((prev) =>
       newLiters <= 0
         ? prev.filter((line) => line.productId !== productId)
-        : prev.map((line) => (line.productId === productId ? cartLine(product, newLiters) : line))
+        : prev.map((line) => (line.productId === productId ? cartLine(product, newLiters) : line)),
     );
   };
 
@@ -165,9 +153,7 @@ export default function POSView(props) {
     setOwnBottle(false);
     setNote("");
     setErrorMessage("");
-    setDateMode("today");
-    setCustomDate(localDateKey());
-    setCustomTime(currentTimeStr());
+    setSaleDay(null);
   }, []);
 
   const toggleOwnBottle = () => {
@@ -180,23 +166,10 @@ export default function POSView(props) {
   const received = parseFloat(cashReceived) || 0;
   const changeDue = received > 0 ? Math.max(0, Number((received - finalTotal).toFixed(2))) : 0;
 
-  // Shown in the date preview; "Now" sales take the exact time at checkout.
-  const now = useNow(30_000);
-  const effectiveDate = useMemo(() => {
-    if (dateMode === "yesterday") return new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    if (dateMode === "custom" && customDate) {
-      const [year, month, day] = customDate.split("-").map(Number);
-      const [h, m] = (customTime || "").split(":").map(Number);
-      return new Date(
-        year,
-        month - 1,
-        day,
-        Number.isFinite(h) ? h : now.getHours(),
-        Number.isFinite(m) ? m : now.getMinutes()
-      );
-    }
-    return now;
-  }, [dateMode, customDate, customTime, now]);
+  const now = useNow(60_000);
+  const todayKey = localDateKey(now);
+  const dayValue = saleDay && saleDay !== todayKey ? saleDay : todayKey;
+  const isBackDated = dayValue !== todayKey;
 
   const trimmedName = customerName.trim();
   const canCheckout = cart.length > 0;
@@ -212,7 +185,7 @@ export default function POSView(props) {
     soundFX.playCheckoutChime();
     onCompleteSale({
       id: generateReceiptId(),
-      date: (dateMode === "today" ? new Date() : effectiveDate).toISOString(),
+      date: saleDateFor(isBackDated ? dayValue : null).toISOString(),
       customerName: trimmedName || WALK_IN,
       customerPhone: customerPhone.trim() || "N/A",
       paymentMethod,
@@ -295,199 +268,196 @@ export default function POSView(props) {
             </div>
           )}
 
-          <section className="rg-section">
-            <h4 className="rg-section-title">Product</h4>
-            <div className="rg-picks" role="radiogroup" aria-label="Product">
-              {products.map((product) => {
-                const available = availableOf(product);
-                const selected = selectedProduct?.id === product.id;
-                const isLow = (Number(product.stockLiters) || 0) <= (Number(product.minStockAlert) || 40);
-                return (
-                  <button
-                    key={product.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className={`rg-pick${selected ? " is-selected" : ""}`}
-                    style={{ "--tile-color": product.color || "#0d9488" }}
-                    disabled={available <= 0}
-                    onClick={() => pickProduct(product.id)}
-                  >
-                    <span className="rg-pick-dot" aria-hidden="true" />
-                    <span className="rg-pick-main">
-                      <strong>{product.name}</strong>
-                      <span className={isLow ? "is-low" : undefined}>
-                        {available <= 0 ? "Tank empty" : `${available.toFixed(1)} L left`}
-                      </span>
-                    </span>
-                    <span className="rg-pick-price">
-                      {Number(product.pricePerLiter) || 0}
-                      <small>{currency}/L</small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <form
-              className="rg-add-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addTypedLiters();
-              }}
-            >
-              <label className="rg-liters">
-                <span className="rg-label">Liters</span>
-                <span className="rg-liters-input">
+          <div className="rg-col">
+            <section className="rg-section">
+              <div className="rg-section-head">
+                <h4 className="rg-section-title">Product</h4>
+                <label className={`rg-date${isBackDated ? " is-past" : ""}`}>
+                  <CalendarDays size={15} aria-hidden="true" />
+                  <span className="sr-only">Sale date</span>
                   <input
-                    ref={litersRef}
-                    type="number"
-                    inputMode="decimal"
-                    min="0.1"
-                    step="0.1"
-                    placeholder="0"
-                    value={litersInput}
-                    onChange={(e) => {
-                      setErrorMessage("");
-                      setLitersInput(e.target.value);
-                    }}
-                    aria-label={selectedProduct ? `Liters of ${selectedProduct.name}` : "Liters"}
+                    type="date"
+                    max={todayKey}
+                    value={dayValue}
+                    onChange={(e) => setSaleDay(e.target.value || null)}
+                    aria-label="Sale date"
                   />
-                  <span>L</span>
-                </span>
-              </label>
-              <div className="rg-add-price" aria-live="polite">
-                <span className="rg-label">Price</span>
-                <strong>
-                  {money(typedPrice)} <small>{currency}</small>
-                </strong>
+                  {isBackDated ? (
+                    <button type="button" className="rg-date-reset" onClick={() => setSaleDay(null)}>
+                      Today
+                    </button>
+                  ) : (
+                    <span className="rg-date-tag">Today</span>
+                  )}
+                </label>
               </div>
-              <button type="submit" className="ui-btn ui-btn--primary rg-add-btn" disabled={!typedValid || !selectedProduct}>
-                <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
-                Add to order
-              </button>
-            </form>
-          </section>
+              <div className="rg-picks" role="radiogroup" aria-label="Product">
+                {products.map((product) => {
+                  const available = availableOf(product);
+                  const selected = selectedProduct?.id === product.id;
+                  const isLow = (Number(product.stockLiters) || 0) <= (Number(product.minStockAlert) || 40);
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      className={`rg-pick${selected ? " is-selected" : ""}`}
+                      style={{ "--tile-color": product.color || "#0d9488" }}
+                      disabled={available <= 0}
+                      onClick={() => pickProduct(product.id)}
+                    >
+                      <span className="rg-pick-dot" aria-hidden="true" />
+                      <span className="rg-pick-main">
+                        <strong>{product.name}</strong>
+                        <span className={isLow ? "is-low" : undefined}>
+                          {available <= 0 ? "Tank empty" : `${available.toFixed(1)} L left`}
+                        </span>
+                      </span>
+                      <span className="rg-pick-price">
+                        {Number(product.pricePerLiter) || 0}
+                        <small>{currency}/L</small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-          <section className="rg-section">
-            <h4 className="rg-section-title">Order</h4>
-            <OrderItems cart={cart} currency={currency} onChangeLiters={changeLiters} onRemove={removeFromCart} />
-          </section>
+              <form
+                className="rg-add-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addTypedLiters();
+                }}
+              >
+                <label className="rg-liters">
+                  <span className="rg-label">Liters</span>
+                  <span className="rg-liters-input">
+                    <input
+                      ref={litersRef}
+                      type="number"
+                      inputMode="decimal"
+                      min="0.1"
+                      step="0.1"
+                      placeholder="0"
+                      value={litersInput}
+                      onChange={(e) => {
+                        setErrorMessage("");
+                        setLitersInput(e.target.value);
+                      }}
+                      aria-label={selectedProduct ? `Liters of ${selectedProduct.name}` : "Liters"}
+                    />
+                    <span>L</span>
+                  </span>
+                </label>
+                <button
+                  type="submit"
+                  className="ui-btn ui-btn--primary rg-add-btn"
+                  disabled={!typedValid || !selectedProduct}
+                  aria-live="polite"
+                >
+                  <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
+                  {typedValid ? `Add · ${money(typedPrice)} ${currency}` : "Add to order"}
+                </button>
+              </form>
+            </section>
 
-          <section className="rg-section">
-            <h4 className="rg-section-title">Customer</h4>
-            <div className="rg-customer-fields">
-              <label className="rg-input-icon">
-                <UserRound size={16} aria-hidden="true" />
-                <input
-                  type="text"
-                  list="rg-customers"
-                  placeholder="Walk-in customer"
-                  value={customerName === WALK_IN ? "" : customerName}
-                  aria-label="Customer name"
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setCustomerName(value);
-                    const match = recentCustomers.find(([name]) => name.toLowerCase() === value.toLowerCase());
-                    if (match?.[1] && !customerPhone) setCustomerPhone(match[1]);
-                  }}
-                />
-              </label>
-              <input
-                type="tel"
-                placeholder="Phone (optional)"
-                value={customerPhone}
-                aria-label="Customer phone"
-                onChange={(e) => setCustomerPhone(e.target.value)}
-              />
-              <datalist id="rg-customers">
-                {recentCustomers.map(([name]) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-            </div>
-            {recentCustomers.length > 0 && (
-              <div className="rg-chips">
-                {recentCustomers.map(([name, phone]) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className={`rg-chip${customerName === name ? " is-selected" : ""}`}
-                    onClick={() => {
-                      soundFX.playPop();
-                      setCustomerName(name);
-                      setCustomerPhone(phone || "");
+            <section className="rg-section">
+              <h4 className="rg-section-title">Order</h4>
+              <OrderItems cart={cart} currency={currency} onChangeLiters={changeLiters} onRemove={removeFromCart} />
+            </section>
+          </div>
+
+          <div className="rg-col">
+            <section className="rg-section">
+              <h4 className="rg-section-title">Customer</h4>
+              <div className="rg-customer-fields">
+                <label className="rg-input-icon">
+                  <UserRound size={16} aria-hidden="true" />
+                  <input
+                    type="text"
+                    list="rg-customers"
+                    placeholder="Walk-in customer"
+                    value={customerName === WALK_IN ? "" : customerName}
+                    aria-label="Customer name"
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setCustomerName(value);
+                      const match = recentCustomers.find(([name]) => name.toLowerCase() === value.toLowerCase());
+                      if (match?.[1] && !customerPhone) setCustomerPhone(match[1]);
                     }}
-                    title={phone || name}
-                  >
-                    {name}
-                  </button>
-                ))}
+                  />
+                </label>
+                <input
+                  type="tel"
+                  placeholder="Phone (optional)"
+                  value={customerPhone}
+                  aria-label="Customer phone"
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                />
+                <datalist id="rg-customers">
+                  {recentCustomers.map(([name]) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </div>
-            )}
-          </section>
+            </section>
 
-          <PaymentSection
-            method={paymentMethod}
-            onMethodChange={setPaymentMethod}
-            total={finalTotal}
-            currency={currency}
-            cashReceived={cashReceived}
-            onCashReceivedChange={setCashReceived}
-          />
+            <PaymentSection
+              method={paymentMethod}
+              onMethodChange={setPaymentMethod}
+              total={finalTotal}
+              currency={currency}
+              cashReceived={cashReceived}
+              onCashReceivedChange={setCashReceived}
+            />
 
-          <SaleOptions
-            currency={currency}
-            calendarSystem={config.calendarSystem}
-            subtotal={subtotal}
-            discount={Number(discount) || 0}
-            onDiscountChange={setDiscount}
-            ownBottle={ownBottle}
-            onOwnBottleToggle={toggleOwnBottle}
-            note={note}
-            onNoteChange={setNote}
-            dateMode={dateMode}
-            onDateModeChange={setDateMode}
-            customDate={customDate}
-            onCustomDateChange={setCustomDate}
-            customTime={customTime}
-            onCustomTimeChange={setCustomTime}
-            effectiveDate={effectiveDate}
-          />
+            <SaleOptions
+              currency={currency}
+              subtotal={subtotal}
+              discount={Number(discount) || 0}
+              onDiscountChange={setDiscount}
+              ownBottle={ownBottle}
+              onOwnBottleToggle={toggleOwnBottle}
+              note={note}
+              onNoteChange={setNote}
+            />
+          </div>
         </div>
 
         <div className="rg-checkout">
-          <dl className="rg-totals">
-            <div>
-              <dt>Subtotal</dt>
-              <dd>{money(subtotal)}</dd>
-            </div>
-            {Number(discount) > 0 && (
-              <div className="rg-totals-discount">
-                <dt>Discount{ownBottle ? " (own bottle)" : ""}</dt>
-                <dd>−{money(Number(discount))}</dd>
-              </div>
-            )}
-            <div className={isLoss ? "rg-totals-loss" : "rg-totals-margin"}>
-              <dt>{isLoss ? "Loss (below cost)" : "Profit"}</dt>
-              <dd>{formatSignedAmount(estimatedProfit)}</dd>
-            </div>
-          </dl>
-          <div className="rg-grand">
-            <span>Total</span>
-            <strong>
-              {money(finalTotal)} <small>{currency}</small>
-            </strong>
+          <div className="rg-checkout-sum">
+            <span className="rg-checkout-total">
+              Total{" "}
+              <strong>
+                {money(finalTotal)} <small>{currency}</small>
+              </strong>
+            </span>
+            <span className="rg-checkout-meta">
+              {Number(discount) > 0 && (
+                <>
+                  {money(subtotal)} − {money(Number(discount))}
+                  {ownBottle ? " own bottle" : " discount"} ·{" "}
+                </>
+              )}
+              <span className={isLoss ? "is-loss" : "is-profit"}>
+                {isLoss ? "Loss " : "Profit "}
+                {formatSignedAmount(estimatedProfit)}
+              </span>
+              {isBackDated && <span className="is-past"> · dated {dayValue}</span>}
+            </span>
           </div>
           <button
             type="button"
-            className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block rg-complete"
+            className="ui-btn ui-btn--primary ui-btn--lg rg-complete"
             disabled={!canCheckout}
             onClick={handleCheckout}
             title="Complete sale (Ctrl + Enter)"
           >
             Complete sale
-            <span className="rg-complete-kbd" aria-hidden="true">Ctrl ↵</span>
+            <span className="rg-complete-kbd" aria-hidden="true">
+              Ctrl ↵
+            </span>
           </button>
         </div>
       </section>

@@ -1,14 +1,12 @@
 import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { soundFX } from "../../utils/audio";
-import { formatShopDate, formatShopTime, localDateKey } from "../../services/formatters";
 import { OWN_BOTTLE_DISCOUNT } from "../../constants/containers";
 
-// Discount, receipt note and sale date: collapsed by default, but the summary line
+// Discount and receipt note: collapsed by default, but the summary line
 // always says when something non-default is set, so nothing is applied unnoticed.
 export default function SaleOptions({
   currency,
-  calendarSystem,
   subtotal,
   discount,
   onDiscountChange,
@@ -16,18 +14,10 @@ export default function SaleOptions({
   onOwnBottleToggle,
   note,
   onNoteChange,
-  dateMode,
-  onDateModeChange,
-  customDate,
-  onCustomDateChange,
-  customTime,
-  onCustomTimeChange,
-  effectiveDate,
 }) {
   const [open, setOpen] = useState(false);
   const summary = [];
   if (discount > 0) summary.push(`${discount} ${currency} off`);
-  if (dateMode !== "today") summary.push(`Dated ${formatShopDate(effectiveDate, calendarSystem)}`);
   if (note) summary.push("Note");
 
   return (
@@ -38,9 +28,9 @@ export default function SaleOptions({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="rg-section-title">Discount, note &amp; date</span>
+        <span className="rg-section-title">Discount &amp; note</span>
         {summary.length > 0 && (
-          <span className={`ui-badge ${dateMode !== "today" ? "ui-badge--amber" : "ui-badge--teal"}`}>
+          <span className="ui-badge ui-badge--teal">
             {summary.join(" · ")}
           </span>
         )}
@@ -98,50 +88,6 @@ export default function SaleOptions({
             />
           </label>
 
-          <div className="rg-field">
-            <span className="rg-label">Sale date</span>
-            <div className="rg-segment" role="radiogroup" aria-label="Sale date">
-              {[
-                ["today", "Now"],
-                ["yesterday", "Yesterday"],
-                ["custom", "Pick date"],
-              ].map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  role="radio"
-                  aria-checked={dateMode === mode}
-                  className={dateMode === mode ? "is-selected" : ""}
-                  onClick={() => onDateModeChange(mode)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {dateMode === "custom" && (
-              <div className="rg-date-inputs">
-                <input
-                  type="date"
-                  max={localDateKey()}
-                  value={customDate}
-                  onChange={(e) => onCustomDateChange(e.target.value)}
-                  aria-label="Sale date"
-                />
-                <input
-                  type="time"
-                  value={customTime}
-                  onChange={(e) => onCustomTimeChange(e.target.value)}
-                  aria-label="Sale time"
-                />
-              </div>
-            )}
-            {dateMode !== "today" && (
-              <p className="rg-hint rg-hint--warn">
-                This sale will be recorded on {formatShopDate(effectiveDate, calendarSystem)} at{" "}
-                {formatShopTime(effectiveDate)}.
-              </p>
-            )}
-          </div>
         </div>
       )}
     </section>

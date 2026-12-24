@@ -8,13 +8,15 @@ import { localDateKey } from "../services/formatters";
 
 const OPERATION_LABELS = {
   sale: "Sale",
-  void_sale: "Void sale",
+  sale_update: "Sale edit",
+  void_sale: "Delete sale",
   clear_sales: "Clear all sales",
   stock_update: "Stock update",
   product_upsert: "Product change",
   product_restock: "Restock",
   product_delete: "Delete product",
   expense_upsert: "Expense",
+  expense_update: "Expense edit",
   expense_delete: "Delete expense",
   debt_upsert: "New credit",
   debt_delete: "Delete credit",
@@ -27,6 +29,7 @@ const describeOperation = (op, currency) => {
   const p = op.payload || {};
   switch (op.type) {
     case "sale":
+    case "sale_update":
       return `${p.id} · ${Number(p.total || 0).toFixed(2)} ${currency}`;
     case "void_sale":
       return p.saleId;
@@ -35,6 +38,7 @@ const describeOperation = (op, currency) => {
     case "product_restock":
       return `${p.liters} L → ${p.productId}`;
     case "expense_upsert":
+    case "expense_update":
       return `${p.title} · ${Number(p.amount || 0).toFixed(2)} ${currency}`;
     case "debt_upsert":
       return `${p.customerName} · ${Number(p.totalAmount || 0).toFixed(2)} ${currency}`;

@@ -4,6 +4,8 @@ import {
   deductStockForSale,
   restoreStockForVoidedSale,
   applyDebtRepayment,
+  applySaleEditToStock,
+  saleStockChanges,
 } from "./saleService";
 
 describe("Sale Service Domain Logic", () => {
@@ -157,5 +159,34 @@ describe("Sale Service Domain Logic", () => {
     expect(updated.paidAmount).toBe(600);
     expect(updated.remainingBalance).toBe(0);
     expect(updated.payments[0].amount).toBe(200);
+  });
+});
+
+describe("applySaleEditToStock", () => {
+  const products = [
+    { id: "a", name: "Largo", stockLiters: 10, soldLiters: 5 },
+    { id: "b", name: "Berekina", stockLiters: 2, soldLiters: 0 },
+  ];
+
+  it("moves only the net liters per product", () => {
+    const { products: next } = applySaleEditToStock(
+      products,
+      [{ productId: "a", liters: 3 }, { productId: "b", liters: 1 }],
+      [{ productId: "a", liters: 5 }]
+    );
+    expect(next[0]).toMatchObject({ stockLiters: 8, soldLiters: 7 });
+    expect(next[1]).toMatchObject({ stockLiters: 3, soldLiters: 0 });
+  });
+
+  it("leaves unchanged lines alone, even for products deleted since", () => {
+    const changes = saleStockChanges([{ productId: "gone", liters: 2 }], [{ productId: "gone", liters: 2 }]);
+    expect(changes.size).toBe(0);
+    expect(applySaleEditToStock(products, [{ productId: "gone", liters: 2 }], [{ productId: "gone", liters: 2 }]).products)
+      .toEqual(products);
+  });
+
+  it("refuses an edit the tank cannot cover", () => {
+    const result = applySaleEditToStock(products, [{ productId: "b", liters: 1 }], [{ productId: "b", liters: 4 }]);
+    expect(result.error).toMatch(/Only 2.0 L of Berekina/);
   });
 });

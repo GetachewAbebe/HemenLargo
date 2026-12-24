@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Download, ReceiptText, Search, Trash2 } from "lucide-react";
+import { Download, Pencil, ReceiptText, Search, Trash2 } from "lucide-react";
 import { soundFX } from "../utils/audio";
 import { formatEthiopianDate, isSameEthiopianDay, isSameEthiopianMonth } from "../utils/ethiopianDate";
 import { formatShopDate, formatShopTime, formatSignedAmount, localDateKey } from "../services/formatters";
@@ -39,7 +39,14 @@ const sameMonth = (date, now, calendarSystem) => {
 
 const csvCell = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 
-export default function SalesView({ sales, calendarSystem = "ethiopian", currency = "ETB", onSelectReceipt, onVoidSale }) {
+export default function SalesView({
+  sales,
+  calendarSystem = "ethiopian",
+  currency = "ETB",
+  onSelectReceipt,
+  onVoidSale,
+  onEditSale,
+}) {
   const [query, setQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
@@ -292,20 +299,32 @@ export default function SalesView({ sales, calendarSystem = "ethiopian", currenc
                           <ReceiptText size={15} aria-hidden="true" />
                           Receipt
                         </button>
+                        {onEditSale && (
+                          <button
+                            type="button"
+                            className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
+                            title={sale.paymentMethod === "Credit" ? "Credit sales can't be edited" : "Edit sale"}
+                            disabled={sale.paymentMethod === "Credit"}
+                            onClick={() => onEditSale(sale)}
+                          >
+                            <Pencil size={15} aria-hidden="true" />
+                            <span className="sr-only">Edit sale {sale.id}</span>
+                          </button>
+                        )}
                         {onVoidSale && (
                           <button
                             type="button"
                             className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
-                            title="Void sale and return the soap to the tanks"
+                            title="Delete sale and return the liters to the tanks"
                             onClick={() => {
-                              if (window.confirm(`Void sale ${sale.id}? The liters sold go back into the tanks.`)) {
+                              if (window.confirm(`Delete sale ${sale.id}? The liters sold go back into the tanks.`)) {
                                 soundFX.playTrash();
                                 onVoidSale(sale);
                               }
                             }}
                           >
                             <Trash2 size={15} aria-hidden="true" />
-                            <span className="sr-only">Void sale</span>
+                            <span className="sr-only">Delete sale {sale.id}</span>
                           </button>
                         )}
                       </td>

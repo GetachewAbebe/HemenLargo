@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Wallet } from "lucide-react";
 import Modal from "../common/Modal";
 import { createRecordId } from "../../utils/ids";
-import { EXPENSE_CATEGORIES } from "./expenseCategories";
+import { EXPENSE_CATEGORIES, normalizeExpenseCategory } from "./expenseCategories";
+import { localDateKey } from "../../services/formatters";
 
 const PAID_VIA = ["Cash", "Telebirr", "CBE Birr"];
 const QUICK_LITERS = [10, 20, 50, 100, 200];
@@ -23,19 +24,41 @@ const PLACEHOLDERS = {
   Rent: "e.g. Shop rent for Tahsas",
 };
 
+// "50 L @ 70.00 ETB/L · rest" → "rest": the calculation is re-added from the fields on save.
+const CALC_NOTE = /^\d+(?:\.\d+)?\s*(?:L|kg)\s*@\s*\d+(?:\.\d+)?\s*\S*\/L(?:\s*·\s*)?/i;
+
+const formFromExpense = (expense) => ({
+  title: expense.title || "",
+  category: normalizeExpenseCategory(expense.category),
+  litersBought: expense.litersBought ? String(expense.litersBought) : "",
+  pricePerLiter: expense.pricePerLiter ? String(expense.pricePerLiter) : "",
+  amount: String(expense.amount ?? ""),
+  paymentMethod: expense.paymentMethod || "Cash",
+  notes: (expense.notes || "").replace(CALC_NOTE, ""),
+  date: localDateKey(expense.date),
+});
+
 const toNumber = (value) => {
   const n = parseFloat(value);
   return Number.isFinite(n) ? n : null;
 };
 
 // Kept outside the component: builds the saved record when the form is submitted.
-function buildExpense(form, { amount, liters, rate, currency }) {
+function buildExpense(form, { amount, liters, rate, currency }, original) {
   const hasCalc = form.category === "Chemical" && liters > 0 && rate > 0;
   const calcNote = hasCalc ? `${liters} L @ ${rate.toFixed(2)} ${currency}/L` : "";
   const notes = form.notes.trim();
+  let date = original?.date || new Date().toISOString();
+  // Editing: a new day keeps the original time of day.
+  if (original && form.date && form.date !== localDateKey(original.date)) {
+    const [year, month, day] = form.date.split("-").map(Number);
+    const time = new Date(original.date);
+    date = new Date(year, month - 1, day, time.getHours() || 12, time.getMinutes()).toISOString();
+  }
   return {
-    id: createRecordId("exp"),
-    date: new Date().toISOString(),
+    ...(original || {}),
+    id: original?.id || createRecordId("exp"),
+    date,
     title: form.title.trim(),
     category: form.category,
     amount,
@@ -47,8 +70,10 @@ function buildExpense(form, { amount, liters, rate, currency }) {
   };
 }
 
-export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) {
-  const [form, setForm] = useState(EMPTY);
+// Pass `expense` to edit it; mount with a `key` per expense so the form starts fresh.
+export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, expense = null }) {
+  const isEdit = Boolean(expense);
+  const [form, setForm] = useState(() => (expense ? formFromExpense(expense) : EMPTY));
   const isChemical = form.category === "Chemical";
   const liters = toNumber(form.litersBought);
   const rate = toNumber(form.pricePerLiter);
@@ -78,8 +103,8 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) 
   const submit = (event) => {
     event.preventDefault();
     if (!form.title.trim() || !(amount > 0)) return;
-    onSave(buildExpense(form, { amount, liters, rate, currency }));
-    close();
+    const saved = onSave(buildExpense(form, { amount, liters, rate, currency }, expense));
+    if (saved !== false) close();
   };
 
   return (
@@ -88,8 +113,8 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) 
       onClose={close}
       icon={Wallet}
       tone="var(--accent-rose)"
-      title="Record expense"
-      subtitle="Money that left the shop: chemicals, salaries or rent."
+      title={isEdit ? "Edit expense" : "Record expense"}
+      subtitle={isEdit ? "Correct the amount, category, date or note." : "Money that left the shop: chemicals, salaries or rent."}
       maxWidth="540px"
     >
       <form onSubmit={submit} className="modal-form">
@@ -217,6 +242,23 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) 
           {form.paymentMethod === "Cash" && <span className="input-hint">Cash expenses come out of today's cash drawer.</span>}
         </div>
 
+        {isEdit && (
+          <div className="form-group">
+            <label className="form-label" htmlFor="expense-date">
+              Date
+            </label>
+            <input
+              id="expense-date"
+              type="date"
+              required
+              max={localDateKey()}
+              className="form-input"
+              value={form.date}
+              onChange={(e) => set({ date: e.target.value })}
+            />
+          </div>
+        )}
+
         <div className="form-group">
           <label className="form-label" htmlFor="expense-notes">
             Note <span className="form-label-hint">(optional)</span>
@@ -236,7 +278,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) 
             Cancel
           </button>
           <button type="submit" className="btn-modal-submit" disabled={!form.title.trim() || !(amount > 0)}>
-            Save expense
+            {isEdit ? "Save changes" : "Save expense"}
           </button>
         </div>
       </form>

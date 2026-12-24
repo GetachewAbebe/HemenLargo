@@ -49,7 +49,7 @@ export default function PaymentSection({
         ))}
       </div>
 
-      {method === "Cash" && (
+      {method === "Cash" && total > 0 && (
         <div className="rg-cash animate-fade">
           <label className="rg-field">
             <span className="rg-label">Cash received</span>

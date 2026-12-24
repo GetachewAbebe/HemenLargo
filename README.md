@@ -56,7 +56,7 @@ Each user belongs to one shop with the role `owner` or `cashier` (`shop_members.
 | --- | --- | --- |
 | Record sales (cash or credit), record debt repayments, add manual debts, add expenses | ✅ | ✅ |
 | Add/edit/delete products, restock tanks | ✅ | ❌ |
-| Void sales, delete expenses or debts, clear sales, change shop settings | ✅ | ❌ |
+| Edit or delete (void) sales, edit or delete expenses, delete debts, clear sales, change shop settings | ✅ | ❌ |
 | Read the audit log | ✅ | ❌ |
 
 The database enforces these rules; the app also hides or blocks owner-only actions for cashiers. To add a cashier, create the user in Supabase Auth, then in the SQL editor:

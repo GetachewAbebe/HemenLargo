@@ -4,6 +4,7 @@ import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
 import POSView from "./POSView";
 import SalesView from "./SalesView";
+import EditSaleModal from "./sales/EditSaleModal";
 
 export default function SalesHubView({
   initialSubView = "register",
@@ -23,6 +24,7 @@ export default function SalesHubView({
   const onVoidSale = propOnVoidSale ?? context.handleVoidSale;
   const canVoid = context.isOwner;
 
+  const [editingSale, setEditingSale] = useState(null);
   const [subView, setSubView] = useState(initialSubView === "records" ? "records" : "register");
 
   // A "New sale" click elsewhere in the app brings the register forward.
@@ -81,8 +83,20 @@ export default function SalesHubView({
           currency={currency}
           onSelectReceipt={onSelectReceipt}
           onVoidSale={canVoid ? onVoidSale : null}
+          onEditSale={canVoid ? setEditingSale : null}
         />
       </div>
+
+      {editingSale && (
+        <EditSaleModal
+          key={editingSale.id}
+          sale={editingSale}
+          products={products}
+          currency={currency}
+          onSave={context.handleUpdateSale}
+          onClose={() => setEditingSale(null)}
+        />
+      )}
     </div>
   );
 }

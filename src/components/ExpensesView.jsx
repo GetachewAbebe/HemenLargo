@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Plus, Search, Trash2, Wallet } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, Wallet } from "lucide-react";
 import { useApp } from "../context";
 import { useNow } from "../hooks/useNow";
 import { formatShopDate, formatShopTime } from "../services/formatters";
@@ -32,13 +32,14 @@ export default function ExpensesView() {
   const config = context.config ?? {};
   const currency = config.currency || "ETB";
   const calendarSystem = config.calendarSystem || "ethiopian";
-  const { handleAddExpense, handleDeleteExpense, isOwner } = context;
+  const { handleAddExpense, handleDeleteExpense, handleUpdateExpense, isOwner } = context;
 
   const now = useNow(60_000);
   const [period, setPeriod] = useState("month");
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState(null);
 
   const range = useMemo(
     () => getPeriodRange(period, now, calendarSystem),
@@ -275,6 +276,15 @@ export default function ExpensesView() {
                       <td className="sh-actions">
                         <button
                           type="button"
+                          className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon"
+                          title="Edit expense"
+                          aria-label={`Edit ${exp.title}`}
+                          onClick={() => setEditingExpense(exp)}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
                           className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
                           title="Delete expense"
                           aria-label={`Delete ${exp.title}`}
@@ -303,6 +313,17 @@ export default function ExpensesView() {
         onSave={handleAddExpense}
         currency={currency}
       />
+
+      {editingExpense && (
+        <ExpenseFormModal
+          key={editingExpense.id}
+          isOpen
+          expense={editingExpense}
+          onClose={() => setEditingExpense(null)}
+          onSave={handleUpdateExpense}
+          currency={currency}
+        />
+      )}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
   deductStockForSale,
   restoreStockForVoidedSale,
   applyDebtRepayment,
+  applySaleEditToStock,
 } from "../services/saleService";
 import { restockProductStock } from "../services/inventoryService";
 import {
@@ -504,11 +505,46 @@ export function AppProvider({ children }) {
     showToast("Product deleted from catalog.");
   }, [commit, requireOwner, submitCloudOperation, showToast]);
 
+  // Owner-only. Returns true when the edit was applied.
+  const handleUpdateSale = useCallback((updatedSale) => {
+    if (!requireOwner("edit sales")) return false;
+    const { products, sales } = latest.current;
+    const original = sales.find((s) => s.id === updatedSale.id);
+    if (!original) {
+      showToast("This sale no longer exists.", "warning");
+      return false;
+    }
+    if (original.paymentMethod === "Credit" || updatedSale.paymentMethod === "Credit") {
+      showToast("Credit sales can't be edited.", "warning");
+      return false;
+    }
+    const result = applySaleEditToStock(products, original.items, updatedSale.items);
+    if (result.error) {
+      showToast(result.error, "warning");
+      return false;
+    }
+    commit({
+      products: result.products,
+      sales: sales.map((s) => (s.id === updatedSale.id ? updatedSale : s)),
+    });
+    void submitCloudOperation("sale_update", updatedSale);
+    showToast(`Sale ${updatedSale.id} updated.`);
+    return true;
+  }, [commit, requireOwner, submitCloudOperation, showToast]);
+
   const handleAddExpense = useCallback((expenseRecord) => {
     commit({ expenses: [expenseRecord, ...latest.current.expenses] });
     void submitCloudOperation("expense_upsert", expenseRecord);
     showToast(`Expense of ${expenseRecord.amount.toFixed(2)} ${latest.current.config.currency} recorded!`);
   }, [commit, submitCloudOperation, showToast]);
+
+  const handleUpdateExpense = useCallback((expense) => {
+    if (!requireOwner("edit expenses")) return false;
+    commit({ expenses: latest.current.expenses.map((e) => (e.id === expense.id ? expense : e)) });
+    void submitCloudOperation("expense_update", expense);
+    showToast("Expense updated.");
+    return true;
+  }, [commit, requireOwner, submitCloudOperation, showToast]);
 
   const handleDeleteExpense = useCallback((expenseId) => {
     if (!requireOwner("delete expenses")) return;
@@ -644,12 +680,14 @@ export function AppProvider({ children }) {
     // Handlers
     handleCompleteSale,
     handleVoidSale,
+    handleUpdateSale,
     handleRestockLiters,
     handleAddProduct,
     handleUpdateProduct,
     handleDeleteProduct,
     handleAddExpense,
     handleDeleteExpense,
+    handleUpdateExpense,
     handleRecordDebtRepayment,
     handleCreateDebt,
     handleDeleteDebt,
@@ -661,8 +699,8 @@ export function AppProvider({ children }) {
     activeTab, config, products, sales, expenses, debts, activeReceipt, toast, showToast,
     currency, lowStockCount, unpaidDebtsCount, cloudStatus, activeShopId, activateShop,
     deactivateShop, role, isOwner, syncIssues, retrySyncIssue, discardSyncIssue,
-    handleCompleteSale, handleVoidSale, handleRestockLiters, handleAddProduct,
-    handleUpdateProduct, handleDeleteProduct, handleAddExpense, handleDeleteExpense,
+    handleCompleteSale, handleVoidSale, handleUpdateSale, handleRestockLiters, handleAddProduct,
+    handleUpdateProduct, handleDeleteProduct, handleAddExpense, handleDeleteExpense, handleUpdateExpense,
     handleRecordDebtRepayment, handleCreateDebt, handleDeleteDebt, handleSaveConfig,
     handleResetDefaults, handleClearTransactionsOnly, handleImportData,
   ]);

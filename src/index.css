@@ -142,7 +142,7 @@ button {
    so any component class still wins. */
 :where(
   input[type="text"], input[type="search"], input[type="number"], input[type="email"],
-  input[type="tel"], input[type="password"], input[type="date"], input[type="datetime-local"],
+  input[type="tel"], input[type="password"], input[type="date"], input[type="time"], input[type="datetime-local"],
   input:not([type]), select, textarea
 ) {
   height: 40px;

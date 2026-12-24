@@ -68,6 +68,8 @@ SELECT pg_temp.expect_error($$SELECT void_sale('REC-1')$$, 'Only the shop owner 
 SELECT pg_temp.expect_error($$SELECT clear_shop_sales()$$, 'Only the shop owner can clear sales');
 SELECT pg_temp.expect_error($$SELECT upsert_product('{"id":"p1","name":"X","price_per_liter":1}')$$, 'Only the shop owner can change products');
 SELECT pg_temp.expect_error($$SELECT restock_product('r2','p1',5)$$, 'Only the shop owner can restock products');
+SELECT pg_temp.expect_error($$SELECT update_sale('{"id":"REC-1","total":1,"items":[{"productId":"p1","liters":1}]}')$$,
+  'Only the shop owner can edit sales');
 DELETE FROM products;
 UPDATE debts SET remaining_balance = 0;
 DELETE FROM expenses;
@@ -78,8 +80,24 @@ SELECT pg_temp.expect((SELECT sum(remaining_balance) = 360 FROM debts), 'cashier
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM expenses), 'cashier cannot delete expenses');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM audit_log), 'cashier cannot read the audit log');
 
--- Owner: void and delete are allowed and audited.
+-- Owner: editing a sale moves only the net liters, and a retry changes nothing.
 SELECT set_config('request.uid', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+SELECT update_sale('{"id":"REC-1","total":600,"payment_method":"Telebirr","customer_name":"Sara","items":[{"productId":"p1","liters":5}]}');
+SELECT update_sale('{"id":"REC-1","total":600,"payment_method":"Telebirr","customer_name":"Sara","items":[{"productId":"p1","liters":5}]}');
+SELECT pg_temp.expect((SELECT stock_liters = 54 FROM products WHERE id = 'p1'), 'sale edit takes only the extra 3 L, once');
+SELECT pg_temp.expect((SELECT total_amount = 600 AND customer_name = 'Sara' AND payment_method = 'Telebirr'
+  FROM sales WHERE id = 'REC-1'), 'sale edit updates the record');
+SELECT update_sale('{"id":"REC-1","total":240,"payment_method":"Cash","items":[{"productId":"p1","liters":2}]}');
+SELECT pg_temp.expect((SELECT stock_liters = 57 FROM products WHERE id = 'p1'), 'shrinking a sale returns liters');
+SELECT pg_temp.expect((SELECT count(*) = 3 FROM audit_log WHERE action = 'edit_sale'), 'sale edits are audited');
+SELECT pg_temp.expect_error($$SELECT update_sale('{"id":"REC-1","total":1,"items":[{"productId":"p1","liters":1000}]}')$$,
+  'Insufficient or missing stock');
+SELECT pg_temp.expect_error($$SELECT update_sale('{"id":"REC-2","total":1,"items":[{"productId":"p1","liters":1}]}')$$,
+  'Credit sales cannot be edited');
+UPDATE expenses SET amount = 75 WHERE id = 'e1';
+SELECT pg_temp.expect((SELECT amount = 75 FROM expenses WHERE id = 'e1'), 'owner can edit an expense');
+
+-- Owner: void and delete are allowed and audited.
 SELECT void_sale('REC-1');
 DELETE FROM expenses WHERE id = 'e1';
 SELECT pg_temp.expect((SELECT stock_liters = 59 FROM products WHERE id = 'p1'), 'void restores stock');
