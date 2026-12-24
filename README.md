@@ -81,8 +81,6 @@ FROM audit_log ORDER BY created_at DESC LIMIT 50;
 
 Stock is only changed on the server by relative amounts: sales subtract, voids and restocks add, and a correction (**Inventory → Edit → Liters in tank now**) sends the difference. Editing a product's name or price never sends a stock number for an existing product, so a device with out-of-date stock cannot overwrite sales or restocks made on another device.
 
-Restocking with a batch cost updates the product's cost per liter to the **weighted average** of the liters already in the tank and the new batch (for example, 50 L @ 60 + 10 L @ 90 → 65 per liter), so profit on remaining stock stays accurate.
-
 ### Password reset
 
 **Forgot password?** on the sign-in screen emails a reset link. The link returns to the app's Site URL (configured in step 5 above), where the user chooses a new password before continuing. Customize the email under **Authentication → Email Templates → Reset Password** if needed.
@@ -110,9 +108,9 @@ If the cloud **rejects** a change (for example, a sale recorded offline for stoc
 
 If the cloud can't be reached at start-up, a user who is still signed in on the device gets the shop from local data after a few seconds, even if the sign-in has expired. Nothing is sent or reloaded until the sign-in is renewed; the app retries every 30 seconds.
 
-## How net profit is calculated
+## How profit is calculated
 
-Net profit is sales, minus the cost of the soap sold, minus expenses **other than Chemical**. Chemicals are already included through each product's cost per liter, so enter the real batch cost when refilling a tank. Chemical expenses still count in the Expenses page and the cash drawer.
+Profit is **total sales minus all expenses**, chemicals included, and is shown for each month (dashboard and **Financial report → Month by month**). Record every chemical purchase, salary and rent in Expenses. The app no longer asks for a cost per liter or shows profit per sale.
 
 ## Backups
 

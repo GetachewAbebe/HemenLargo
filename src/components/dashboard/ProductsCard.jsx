@@ -1,6 +1,5 @@
 import React from "react";
 import { AlertTriangle, ArrowRight } from "lucide-react";
-import { formatSignedAmount } from "../../services/formatters";
 import { amharicName } from "../../utils/productName";
 
 const TANK_CAPACITY_LITERS = 600;
@@ -50,14 +49,10 @@ function ProductPanel({ row, currency }) {
             </dd>
           </div>
           <div>
-            <dt>Revenue</dt>
+            <dt>Sales</dt>
             <dd>
               {money(sold.revenue)} <small>{currency}</small>
             </dd>
-          </div>
-          <div>
-            <dt>Profit</dt>
-            <dd className={sold.profit < 0 ? "is-loss" : "is-profit"}>{formatSignedAmount(sold.profit, 0)}</dd>
           </div>
         </dl>
       </div>
@@ -65,7 +60,7 @@ function ProductPanel({ row, currency }) {
   );
 }
 
-/** ላርጎ and በረኪና side by side: what is in the tank and what each one earned in the period. */
+/** ላርጎ and በረኪና side by side: what is in the tank and what each one sold in the period. */
 export default function ProductsCard({ rows, periodLabel, currency, onOpenInventory }) {
   return (
     <section className="ui-card db-card">

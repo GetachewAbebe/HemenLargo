@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { ArrowRight, ReceiptText, Wallet } from "lucide-react";
+import { paymentLabel } from "../../constants/payments";
 import { saleLiters } from "../../services/dashboardStats";
 
 const LATEST_COUNT = 20;
@@ -43,7 +44,7 @@ export default function RecentActivityCard({ sales, expenses, describeDate, onSe
                   <span className="db-activity-main">
                     <span className="db-activity-title">{data.customerName || "Walk-in customer"}</span>
                     <span className="db-activity-sub">
-                      {liters(saleLiters(data))} L · {data.paymentMethod || "Cash"} · {describeDate(data.date)}
+                      {liters(saleLiters(data))} L · {paymentLabel(data.paymentMethod)} · {describeDate(data.date)}
                     </span>
                   </span>
                   <span className="db-activity-amount is-in">+{money(data.total)}</span>

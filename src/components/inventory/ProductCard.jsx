@@ -11,14 +11,11 @@ const fmt = (value, digits = 2) =>
 
 export default function ProductCard({ product, days, currency, onRefill, onEdit, onDelete }) {
   const stock = Number(product.stockLiters) || 0;
-  const cost = Number(product.costPerLiter) || 0;
   const price = Number(product.pricePerLiter) || 0;
   const halfPrice = Number(product.pricePerHalfLiter ?? price / 2) || 0;
   const minAlert = Number(product.minStockAlert) || 40;
   const isEmpty = stock <= 0;
   const isLow = stock <= minAlert;
-  const margin = price - cost;
-  const marginPct = price > 0 ? (margin / price) * 100 : 0;
   const level = Math.min(100, (stock / Math.max(TANK_CAPACITY_LITERS, stock)) * 100);
   const alertAt = Math.min(100, (minAlert / Math.max(TANK_CAPACITY_LITERS, stock)) * 100);
 
@@ -95,19 +92,6 @@ export default function ProductCard({ product, days, currency, onRefill, onEdit,
           <dt>Price / 0.5 L</dt>
           <dd>
             {fmt(halfPrice)} <small>{currency}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Cost / 1 L</dt>
-          <dd>
-            {fmt(cost)} <small>{currency}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Profit / 1 L</dt>
-          <dd className={margin < 0 ? "is-loss" : "is-profit"}>
-            {margin >= 0 ? "+" : ""}
-            {fmt(margin)} <small>{marginPct.toFixed(0)}%</small>
           </dd>
         </div>
       </dl>

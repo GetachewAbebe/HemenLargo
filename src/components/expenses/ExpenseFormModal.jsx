@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { Wallet } from "lucide-react";
 import Modal from "../common/Modal";
+import { PAYMENT_METHODS, paymentLabel } from "../../constants/payments";
 import { createRecordId } from "../../utils/ids";
 import { EXPENSE_CATEGORIES, normalizeExpenseCategory } from "./expenseCategories";
 import { localDateKey } from "../../services/formatters";
 import EthDatePicker from "../common/EthDatePicker";
 
-const PAID_VIA = ["Cash", "Telebirr", "CBE Birr"];
 const QUICK_LITERS = [10, 20, 50, 100, 200];
 
 const EMPTY = {
@@ -228,7 +228,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
         <div className="form-group" role="group" aria-label="Paid with">
           <span className="form-label">Paid with</span>
           <div className="chip-row">
-            {PAID_VIA.map((method) => (
+            {PAYMENT_METHODS.map((method) => (
               <button
                 key={method}
                 type="button"
@@ -236,7 +236,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
                 aria-pressed={form.paymentMethod === method}
                 onClick={() => set({ paymentMethod: method })}
               >
-                {method}
+                {paymentLabel(method)}
               </button>
             ))}
           </div>

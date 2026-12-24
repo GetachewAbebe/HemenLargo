@@ -32,6 +32,7 @@
     place-content: center;
   }
 
+  .fr-page,
   .db-row--today,
   .db-row--trends {
     flex: 1 0 auto;

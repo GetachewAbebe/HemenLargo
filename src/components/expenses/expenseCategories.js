@@ -14,10 +14,6 @@ const LEGACY = {
 
 export const normalizeExpenseCategory = (category) => LEGACY[category] || category || "Other";
 
-// Chemicals become soap in the tanks, so their cost already reaches profit as the cost of
-// each liter sold. Subtracting the purchase as well would count it twice.
-export const isStockPurchase = (expense) => normalizeExpenseCategory(expense?.category) === "Chemical";
-
 export const categoryInfo = (category) => {
   const id = normalizeExpenseCategory(category);
   return EXPENSE_CATEGORIES.find((c) => c.id === id) || { id, label: id, color: "#64748b", badge: "" };

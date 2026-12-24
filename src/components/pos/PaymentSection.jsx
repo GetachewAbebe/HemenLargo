@@ -5,7 +5,7 @@ import { soundFX } from "../../utils/audio";
 const PAYMENT_METHODS = [
   { id: "Cash", label: "Cash", icon: Banknote },
   { id: "Telebirr", label: "Telebirr", icon: Smartphone },
-  { id: "CBE Birr", label: "CBE Birr", icon: Landmark },
+  { id: "CBE Birr", label: "CBE", icon: Landmark },
 ];
 
 const QUICK_CASH = [50, 100, 200, 500, 1000];

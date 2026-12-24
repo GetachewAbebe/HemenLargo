@@ -20,7 +20,6 @@ export default function EditProductModal({
   editForm,
   setEditForm,
   onSubmit,
-  currency = "ETB",
 }) {
   if (!editForm) return null;
 
@@ -31,7 +30,7 @@ export default function EditProductModal({
       icon={Pencil}
       tone={editForm.color || "var(--primary)"}
       title={`Edit ${amharicName(editForm)}`}
-      subtitle="Name, stock, cost, alert level and how it looks on the register."
+      subtitle="Name, stock, alert level and how it looks on the register."
       maxWidth="580px"
     >
       <form onSubmit={onSubmit} className="modal-form">
@@ -56,6 +55,19 @@ export default function EditProductModal({
               onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
             />
           </div>
+          <div className="form-group">
+            <label className="form-label">Low-stock alert (L)</label>
+            <input
+              type="number"
+              step="5"
+              min="0"
+              className="form-input"
+              value={editForm.minStockAlert || 40}
+              onChange={(e) =>
+                setEditForm({ ...editForm, minStockAlert: Math.max(0, parseFloat(e.target.value) || 0) })
+              }
+            />
+          </div>
         </div>
 
         <div className="form-group">
@@ -73,36 +85,6 @@ export default function EditProductModal({
             onChange={(e) => setEditForm({ ...editForm, measuredLiters: e.target.value })}
           />
           <span className="input-hint">Change this only if the real amount is different. Use Refill for a new batch.</span>
-        </div>
-
-        <div className="form-group-row">
-          <div className="form-group">
-            <label className="form-label">Low-stock alert (L)</label>
-            <input
-              type="number"
-              step="5"
-              min="0"
-              className="form-input"
-              value={editForm.minStockAlert || 40}
-              onChange={(e) =>
-                setEditForm({ ...editForm, minStockAlert: Math.max(0, parseFloat(e.target.value) || 0) })
-              }
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Cost / 1 L ({currency})</label>
-            <input
-              type="number"
-              step="0.5"
-              min="0"
-              required
-              className="form-input"
-              value={editForm.costPerLiter}
-              onChange={(e) =>
-                setEditForm({ ...editForm, costPerLiter: Math.max(0, parseFloat(e.target.value) || 0) })
-              }
-            />
-          </div>
         </div>
 
         <div className="form-group">

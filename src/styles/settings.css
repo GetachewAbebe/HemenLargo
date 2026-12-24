@@ -177,7 +177,7 @@
 
 .price-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px 104px 118px;
+  grid-template-columns: minmax(0, 1fr) 130px 130px;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
@@ -234,33 +234,6 @@
 .price-field .form-input {
   height: 38px;
   font-variant-numeric: tabular-nums;
-}
-
-.price-profit {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-size: 0.84rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.price-profit small {
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.price-profit.is-ok {
-  color: var(--accent-emerald);
-}
-
-.price-profit.is-warn {
-  color: var(--accent-amber);
-}
-
-.price-profit.is-bad {
-  color: var(--accent-rose);
 }
 
 .set-readonly {
@@ -497,12 +470,6 @@
 
   .price-product {
     grid-column: 1 / -1;
-  }
-
-  .price-profit {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: space-between;
   }
 
   .acct-pane {

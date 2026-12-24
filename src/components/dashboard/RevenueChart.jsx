@@ -131,7 +131,7 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
             {money(active.revenue)} <small>{currency}</small>
           </strong>
           <span>
-            {active.count} {active.count === 1 ? "sale" : "sales"} · profit {money(active.profit)}
+            {active.count} {active.count === 1 ? "sale" : "sales"}
           </span>
         </div>
       )}

@@ -4,6 +4,7 @@ import {
   dailyLiters,
   filterByWindow,
   getPeriodRange,
+  monthlyOutcomes,
   openDebtsByDue,
   paymentMix,
   percentChange,
@@ -17,7 +18,6 @@ const sale = (date, total, extra = {}) => ({
   id: date,
   date,
   total,
-  profit: total / 4,
   paymentMethod: "Cash",
   items: [{ liters: total / 100 }],
   ...extra,
@@ -61,20 +61,25 @@ describe("getPeriodRange", () => {
 });
 
 describe("summaries", () => {
-  it("totals revenue, profit, liters and net", () => {
-    const s = summarize([sale(at(2026, 12, 24), 400), sale(at(2026, 12, 24), 200)], [{ amount: "50" }]);
-    expect(s).toMatchObject({ revenue: 600, profit: 150, liters: 6, count: 2, operatingExpenses: 50, net: 100, margin: 25 });
+  it("profit is everything sold minus everything spent, chemicals included", () => {
+    const s = summarize(
+      [sale(at(2026, 12, 24), 400), sale(at(2026, 12, 24), 200)],
+      [{ category: "Chemical", amount: 100 }, { category: "Rent", amount: "50" }],
+    );
+    expect(s).toEqual({ revenue: 600, expenses: 150, profit: 450, liters: 6, count: 2 });
+    expect(summarize([], [{ amount: 50 }]).profit).toBe(-50);
   });
 
-  it("does not subtract chemicals twice: they are already in the cost of soap sold", () => {
-    // 100 L mixed at 35/L and all sold at 60/L, plus 500 of rent.
-    const sales = [sale(at(2026, 12, 24), 6000, { profit: 2500 })];
-    const s = summarize(sales, [
-      { category: "Chemical", amount: 3000 },
-      { category: "Raw Materials & Chemicals", amount: "500" },
-      { category: "Rent", amount: 500 },
+  it("works out each month's profit on the shop's calendar", () => {
+    // Tahsas 1, 2019 E.C. is Dec 10, 2026.
+    const sales = [sale(at(2026, 12, 24), 500), sale(at(2026, 12, 10), 300), sale(at(2026, 12, 9), 200)];
+    const expenses = [{ date: at(2026, 12, 11), amount: 100 }, { date: at(2026, 11, 15), amount: 250 }];
+    const months = monthlyOutcomes(sales, expenses, new Date(2026, 11, 24, 15));
+    expect(months[0].label).toBe("Tahsas 2019");
+    expect(months.map((m) => [m.revenue, m.expenses, m.profit, m.isCurrent])).toEqual([
+      [800, 100, 700, true],
+      [200, 250, -50, false],
     ]);
-    expect(s).toMatchObject({ stockPurchases: 3500, operatingExpenses: 500, net: 2000 });
   });
 
   it("percentChange handles a zero base", () => {
@@ -152,13 +157,13 @@ describe("productTotals", () => {
       {
         total: 360,
         items: [
-          { productId: "a", name: "Largo", liters: 3, totalPrice: 300, totalCost: 150 },
-          { productId: "b", name: "Berekina", liters: 1, totalPrice: 100, totalCost: 40 },
+          { productId: "a", name: "Largo", liters: 3, totalPrice: 300 },
+          { productId: "b", name: "Berekina", liters: 1, totalPrice: 100 },
         ],
       },
     ];
-    expect(productTotals(sales, { id: "a", name: "Largo" })).toEqual({ liters: 3, revenue: 270, profit: 120 });
-    expect(productTotals(sales, { id: "b", name: "Berekina" })).toEqual({ liters: 1, revenue: 90, profit: 50 });
+    expect(productTotals(sales, { id: "a", name: "Largo" })).toEqual({ liters: 3, revenue: 270 });
+    expect(productTotals(sales, { id: "b", name: "Berekina" })).toEqual({ liters: 1, revenue: 90 });
   });
 });
 

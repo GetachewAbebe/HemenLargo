@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Building2, FlaskConical, Pencil, Plus, Search, Trash2, Users, Wallet } from "lucide-react";
 import StatCard from "./common/StatCard";
+import { paymentLabel } from "../constants/payments";
 import { useApp } from "../context";
 import { useNow } from "../hooks/useNow";
 import { formatShopDate, formatShopTime } from "../services/formatters";
@@ -236,7 +237,7 @@ export default function ExpensesView() {
                           {info.label}
                         </span>
                       </td>
-                      <td className="ex-method">{exp.paymentMethod || "Cash"}</td>
+                      <td className="ex-method">{paymentLabel(exp.paymentMethod)}</td>
                       <td className="num ex-amount">{money(exp.amount)}</td>
                       {isOwner && (
                         <td className="sh-actions">

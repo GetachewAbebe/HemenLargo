@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { AlertTriangle, Coins, Droplets, PackagePlus, Search, TrendingUp } from "lucide-react";
+import { AlertTriangle, Droplets, PackagePlus, Search, ShoppingCart, TrendingUp } from "lucide-react";
 import StatCard from "./common/StatCard";
 import { useApp } from "../context";
 import ProductCard from "./inventory/ProductCard";
@@ -37,7 +37,6 @@ export default function InventoryView(props) {
   // Selected product for restock / edit
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [restockLiters, setRestockLiters] = useState("");
-  const [restockCost, setRestockCost] = useState("");
 
   // New Product Form State
   const [newProduct, setNewProduct] = useState({
@@ -45,7 +44,6 @@ export default function InventoryView(props) {
     color: "#0d9488",
     pricePerLiter: "",
     pricePerHalfLiter: "",
-    costPerLiter: "",
     stockLiters: "",
     minStockAlert: 40,
   });
@@ -62,7 +60,6 @@ export default function InventoryView(props) {
   // Metrics using inventoryService
   const {
     totalLitersInStock,
-    totalStockCostValue,
     totalPotentialRetail,
     lowStockCount,
   } = useMemo(() => calculateInventoryMetrics(products), [products]);
@@ -98,7 +95,6 @@ export default function InventoryView(props) {
   const handleOpenRestock = (product) => {
     setSelectedProduct(product);
     setRestockLiters("");
-    setRestockCost(product.costPerLiter || "");
     setIsRestockModalOpen(true);
   };
 
@@ -106,11 +102,7 @@ export default function InventoryView(props) {
   const handleSubmitRestock = (e) => {
     e.preventDefault();
     if (!selectedProduct || !restockLiters) return;
-    onRestockLiters(
-      selectedProduct.id,
-      parseFloat(restockLiters),
-      restockCost ? parseFloat(restockCost) : null
-    );
+    onRestockLiters(selectedProduct.id, parseFloat(restockLiters));
     setIsRestockModalOpen(false);
   };
 
@@ -155,7 +147,7 @@ export default function InventoryView(props) {
       color: isBerekina ? "#0284c7" : "#0d9488",
       pricePerLiter: parseFloat(newProduct.pricePerLiter) || 0,
       pricePerHalfLiter: parseFloat(newProduct.pricePerHalfLiter) || 0,
-      costPerLiter: parseFloat(newProduct.costPerLiter) || 0,
+      costPerLiter: 0,
       stockLiters: parseFloat(newProduct.stockLiters) || 0,
       minStockAlert: parseFloat(newProduct.minStockAlert) || 40,
       soldLiters: 0,
@@ -169,7 +161,6 @@ export default function InventoryView(props) {
       color: "#0d9488",
       pricePerLiter: "",
       pricePerHalfLiter: "",
-      costPerLiter: "",
       stockLiters: "",
       minStockAlert: 40,
     });
@@ -184,6 +175,8 @@ export default function InventoryView(props) {
   const money = (value) =>
     (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
+  const litersSoldRecently = [...daysByProduct.values()].flat().reduce((sum, day) => sum + day.liters, 0);
+
   const stats = [
     {
       hero: true,
@@ -194,17 +187,17 @@ export default function InventoryView(props) {
       sub: `${products.length} ${products.length === 1 ? "product" : "products"}`,
     },
     {
-      icon: Coins,
+      icon: ShoppingCart,
       tone: "var(--accent-purple)",
-      label: "Stock value at cost",
-      value: money(totalStockCostValue),
-      unit: currency,
-      sub: "What the stock cost you",
+      label: "Sold in 14 days",
+      value: litersSoldRecently.toLocaleString("en-US", { maximumFractionDigits: 1 }),
+      unit: "L",
+      sub: "Both tanks together",
     },
     {
       icon: TrendingUp,
       tone: "var(--accent-emerald)",
-      label: "Stock value at retail",
+      label: "Stock value",
       value: money(totalPotentialRetail),
       unit: currency,
       sub: "If every liter sells",
@@ -303,8 +296,6 @@ export default function InventoryView(props) {
         product={selectedProduct}
         restockLiters={restockLiters}
         setRestockLiters={setRestockLiters}
-        restockCost={restockCost}
-        setRestockCost={setRestockCost}
         onSubmit={handleSubmitRestock}
         currency={currency}
       />

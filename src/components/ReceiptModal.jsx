@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { paymentLabel } from "../constants/payments";
 import { createPortal } from "react-dom";
 import { Check, Copy, MessageSquare, Printer, Send, Share2, X } from "lucide-react";
 import { formatEthiopianDate } from "../utils/ethiopianDate";
@@ -51,7 +52,7 @@ export default function ReceiptModal({ receipt, config = {}, onClose }) {
     `Customer: ${receipt.customerName || "Walk-in customer"}`,
     ...items.map((i) => `- ${i.liters} L ${amharicName(i)}: ${money(i.totalPrice)} ${currency}`),
     receipt.discount > 0 ? `Discount: -${money(receipt.discount)} ${currency}` : null,
-    `Total: ${money(receipt.total)} ${currency} (${receipt.paymentMethod})`,
+    `Total: ${money(receipt.total)} ${currency} (${paymentLabel(receipt.paymentMethod)})`,
     receipt.cashTendered != null ? `Cash: ${money(receipt.cashTendered)} · Change: ${money(receipt.changeDue)}` : null,
     isCredit ? `On credit, due ${dueText}` : null,
     config.receiptFooter || "Thank you!",
@@ -161,7 +162,7 @@ export default function ReceiptModal({ receipt, config = {}, onClose }) {
               </div>
               <div>
                 <dt>Paid with</dt>
-                <dd>{receipt.paymentMethod}</dd>
+                <dd>{paymentLabel(receipt.paymentMethod)}</dd>
               </div>
               {receipt.cashTendered != null && (
                 <>
@@ -206,7 +207,7 @@ export default function ReceiptModal({ receipt, config = {}, onClose }) {
             </button>
           </div>
           <span className={`ui-badge ${isCredit ? "ui-badge--amber" : "ui-badge--emerald"} rc-side-badge`}>
-            {isCredit ? "On credit" : `Paid · ${receipt.paymentMethod}`}
+            {isCredit ? "On credit" : `Paid · ${paymentLabel(receipt.paymentMethod)}`}
           </span>
 
           <button type="button" className="ui-btn ui-btn--primary ui-btn--block" onClick={() => window.print()}>

@@ -130,23 +130,18 @@ export default function PricesSection() {
 
           {group.items.map((product) => {
             const row = rowFor(product);
-            const liter = parsePrice(row.liter) ?? 0;
-            const cost = Number(product.costPerLiter) || 0;
-            const profit = liter - cost;
-            const margin = liter > 0 ? (profit / liter) * 100 : 0;
-            const tone = liter <= cost ? "is-bad" : margin < 25 ? "is-warn" : "is-ok";
             return (
               <div key={product.id} className="price-row">
                 <div className="price-product">
                   <span className="price-dot" style={{ background: product.color || "var(--primary)" }} />
                   <div>
                     <strong>{amharicName(product)}</strong>
-                    <span>{(Number(product.stockLiters) || 0).toFixed(0)} L in tank · cost {cost.toFixed(2)}/L</span>
+                    <span>{(Number(product.stockLiters) || 0).toFixed(0)} L in tank</span>
                   </div>
                 </div>
 
                 <label className="price-field">
-                  <span>1 L</span>
+                  <span>1 L ({currency})</span>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -160,7 +155,7 @@ export default function PricesSection() {
                   />
                 </label>
                 <label className="price-field">
-                  <span>0.5 L</span>
+                  <span>0.5 L ({currency})</span>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -173,12 +168,6 @@ export default function PricesSection() {
                     aria-label={`${amharicName(product)} price per half liter`}
                   />
                 </label>
-
-                <span className={`price-profit ${tone}`}>
-                  {profit >= 0 ? "+" : ""}
-                  {profit.toFixed(2)} {currency}/L
-                  <small>{liter > 0 ? `${margin.toFixed(0)}% margin` : "No price"}</small>
-                </span>
               </div>
             );
           })}

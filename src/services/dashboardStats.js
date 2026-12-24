@@ -1,6 +1,5 @@
 // Pure helpers behind the dashboard: period ranges, totals and chart buckets.
 // They take `now` as an argument so they stay deterministic and testable.
-import { isStockPurchase } from "../components/expenses/expenseCategories";
 import { toEthiopianDate, toGregorianDate } from "../utils/ethiopianDate";
 import { amharicName } from "../utils/productName";
 
@@ -69,23 +68,16 @@ export const filterByWindow = (items, start, end) => items.filter((item) => inWi
 export const saleLiters = (sale) =>
   (sale.items || []).reduce((sum, item) => sum + (Number(item.liters) || 0), 0);
 
+/** The shop's totals. Profit is simply everything sold minus everything spent. */
 export function summarize(sales = [], expenses = []) {
   const revenue = sales.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
-  const profit = sales.reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
-  const liters = sales.reduce((sum, s) => sum + saleLiters(s), 0);
-  const sumAmounts = (items) => items.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-  const stockPurchases = sumAmounts(expenses.filter(isStockPurchase));
-  const operatingExpenses = sumAmounts(expenses.filter((e) => !isStockPurchase(e)));
+  const spent = expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
   return {
     revenue,
-    profit,
-    liters,
+    expenses: spent,
+    profit: revenue - spent,
+    liters: sales.reduce((sum, s) => sum + saleLiters(s), 0),
     count: sales.length,
-    // Chemicals are left out of net: `profit` already subtracts the cost of soap sold.
-    stockPurchases,
-    operatingExpenses,
-    net: profit - operatingExpenses,
-    margin: revenue > 0 ? (profit / revenue) * 100 : 0,
   };
 }
 
@@ -123,10 +115,9 @@ const monthKey = (date, calendarSystem) => {
 export function buildSalesSeries(sales, period, now = new Date(), calendarSystem = "ethiopian") {
   const addSale = (bucket, sale) => {
     bucket.revenue += Number(sale.total) || 0;
-    bucket.profit += Number(sale.profit) || 0;
     bucket.count += 1;
   };
-  const blank = (key, label, detail) => ({ key, label, detail, revenue: 0, profit: 0, count: 0 });
+  const blank = (key, label, detail) => ({ key, label, detail, revenue: 0, count: 0 });
 
   if (period === "week" || period === "month") {
     const start = period === "week" ? addDays(startOfDay(now), -6) : monthStart(now, calendarSystem);
@@ -187,6 +178,31 @@ export function dailyLiters(sales = [], product, now = new Date(), count = 14, c
   return days;
 }
 
+const monthName = (date, calendarSystem) => {
+  if (calendarSystem === "ethiopian") {
+    const eth = toEthiopianDate(date);
+    return `${eth.monthNameEn} ${eth.year}`;
+  }
+  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+};
+
+/** Sales, expenses and profit of each month with any records, newest first, for the last 12 months. */
+export function monthlyOutcomes(sales = [], expenses = [], now = new Date(), calendarSystem = "ethiopian") {
+  const months = [];
+  let start = monthStart(now, calendarSystem);
+  let end = addDays(startOfDay(now), 1);
+  for (let i = 0; i < 12; i += 1) {
+    const totals = summarize(filterByWindow(sales, start, end), filterByWindow(expenses, start, end));
+    if (totals.count > 0 || totals.expenses > 0) {
+      const { key } = monthKey(start, calendarSystem);
+      months.push({ key, label: monthName(start, calendarSystem), ...totals, isCurrent: i === 0 });
+    }
+    end = start;
+    start = previousMonthStart(start, calendarSystem);
+  }
+  return months;
+}
+
 /** Days until the tank is empty, at the pace of `days` (from dailyLiters). Null without recent sales. */
 export function tankDaysLeft(stock, days) {
   // Averaged from the first day with a sale, so a new product isn't shown as lasting for years.
@@ -196,21 +212,18 @@ export function tankDaysLeft(stock, days) {
   return Math.floor((Number(stock) || 0) / (sold / (days.length - firstSale)));
 }
 
-/** Liters, revenue and profit of one product. A sale's discount is shared over its lines by price. */
+/** Liters and revenue of one product. A sale's discount is shared over its lines by price. */
 export function productTotals(sales = [], product) {
   const name = amharicName(product);
-  const totals = { liters: 0, revenue: 0, profit: 0 };
+  const totals = { liters: 0, revenue: 0 };
   sales.forEach((sale) => {
     const items = sale.items || [];
     const listTotal = items.reduce((sum, item) => sum + (Number(item.totalPrice) || 0), 0);
     const paidShare = listTotal > 0 ? (Number(sale.total) || 0) / listTotal : 1;
     items.forEach((item) => {
       if (item.productId !== product.id && amharicName(item) !== name) return;
-      const liters = Number(item.liters) || 0;
-      const revenue = (Number(item.totalPrice) || 0) * paidShare;
-      totals.liters += liters;
-      totals.revenue += revenue;
-      totals.profit += revenue - (Number(item.totalCost ?? liters * (Number(item.costPerLiter) || 0)) || 0);
+      totals.liters += Number(item.liters) || 0;
+      totals.revenue += (Number(item.totalPrice) || 0) * paidShare;
     });
   });
   return totals;

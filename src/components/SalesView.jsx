@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { Download, Droplets, Pencil, ReceiptText, Search, Trash2, TrendingUp, Wallet } from "lucide-react";
+import { Download, Droplets, Pencil, ReceiptText, Search, Trash2, ShoppingCart, Wallet } from "lucide-react";
 import StatCard from "./common/StatCard";
 import { soundFX } from "../utils/audio";
 import { formatEthiopianDate, isSameEthiopianDay, isSameEthiopianMonth } from "../utils/ethiopianDate";
-import { formatShopDate, formatShopTime, formatSignedAmount, localDateKey } from "../services/formatters";
+import { formatShopDate, formatShopTime, localDateKey } from "../services/formatters";
 import { useNow } from "../hooks/useNow";
+import { PAYMENT_METHODS, paymentLabel } from "../constants/payments";
 import { amharicName, productSearchText } from "../utils/productName";
 
 const PAGE_SIZE = 60;
@@ -16,7 +17,7 @@ const DATE_FILTERS = [
   ["month", "This month"],
 ];
 
-const PAYMENT_FILTERS = ["all", "Cash", "Telebirr", "CBE Birr"];
+const PAYMENT_FILTERS = ["all", ...PAYMENT_METHODS];
 
 const PAYMENT_BADGE = {
   Cash: "ui-badge--emerald",
@@ -82,9 +83,8 @@ export default function SalesView({
 
   const totals = useMemo(() => {
     const revenue = filtered.reduce((sum, sale) => sum + (sale.total || 0), 0);
-    const profit = filtered.reduce((sum, sale) => sum + (sale.profit || 0), 0);
     const liters = filtered.reduce((sum, sale) => sum + saleLiters(sale), 0);
-    return { revenue, profit, liters, average: filtered.length ? revenue / filtered.length : 0 };
+    return { revenue, liters, average: filtered.length ? revenue / filtered.length : 0 };
   }, [filtered]);
 
   // Group the visible rows by day. A day's count and total include its sales still behind "Show more".
@@ -116,7 +116,7 @@ export default function SalesView({
   const exportCsv = () => {
     if (!filtered.length) return;
     soundFX.playPop();
-    const header = ["Receipt", "Date", "Time", "Customer", "Phone", "Payment", "Items", "Liters", "Subtotal", "Discount", "Total", "Profit"];
+    const header = ["Receipt", "Date", "Time", "Customer", "Phone", "Payment", "Items", "Liters", "Subtotal", "Discount", "Total"];
     const rows = filtered.map((sale) =>
       [
         csvCell(sale.id),
@@ -124,13 +124,12 @@ export default function SalesView({
         csvCell(formatShopTime(sale.date)),
         csvCell(sale.customerName || "Walk-in Customer"),
         csvCell(sale.customerPhone === "N/A" ? "" : sale.customerPhone),
-        csvCell(sale.paymentMethod),
+        csvCell(paymentLabel(sale.paymentMethod)),
         csvCell(sale.items?.map((item) => `${item.liters} L ${amharicName(item)}`).join(" + ")),
         saleLiters(sale).toFixed(2),
         (sale.subtotal ?? sale.total).toFixed(2),
         (sale.discount || 0).toFixed(2),
         sale.total.toFixed(2),
-        (sale.profit || 0).toFixed(2),
       ].join(",")
     );
     const blob = new Blob(["\uFEFF" + [header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
@@ -148,18 +147,18 @@ export default function SalesView({
     {
       hero: true,
       icon: Wallet,
-      label: "Revenue",
+      label: "Total sales",
       value: money(totals.revenue),
       unit: currency,
-      sub: `${filtered.length} ${filtered.length === 1 ? "sale" : "sales"}`,
+      sub: "All the sales in this list",
     },
     {
-      icon: TrendingUp,
-      tone: totals.profit < 0 ? "var(--accent-rose)" : "var(--accent-emerald)",
-      label: "Gross profit",
-      value: formatSignedAmount(totals.profit),
-      unit: currency,
-      sub: totals.revenue > 0 ? `${((totals.profit / totals.revenue) * 100).toFixed(1)}% margin` : "No sales",
+      icon: ShoppingCart,
+      tone: "var(--accent-emerald)",
+      label: "Number of sales",
+      value: filtered.length.toLocaleString("en-US"),
+      unit: filtered.length === 1 ? "sale" : "sales",
+      sub: "Receipts in this list",
     },
     {
       icon: Droplets,
@@ -229,7 +228,7 @@ export default function SalesView({
         >
           {PAYMENT_FILTERS.map((method) => (
             <option key={method} value={method}>
-              {method === "all" ? "All payments" : method}
+              {method === "all" ? "All payments" : paymentLabel(method)}
             </option>
           ))}
         </select>
@@ -260,7 +259,6 @@ export default function SalesView({
                 <th>Items</th>
                 <th>Payment</th>
                 <th className="num">Total</th>
-                <th className="num">Profit</th>
                 <th aria-label="Actions" />
               </tr>
             </thead>
@@ -277,10 +275,9 @@ export default function SalesView({
                   <th className="num" colSpan={1}>
                     <span className="sh-day-total">{money(group.total)}</span>
                   </th>
-                  <th colSpan={2} />
+                  <th />
                 </tr>
                 {group.sales.map((sale) => {
-                  const profit = sale.profit || 0;
                   const hasPhone = sale.customerPhone && sale.customerPhone !== "N/A";
                   return (
                     <tr key={sale.id} className="sh-row" onClick={() => onSelectReceipt(sale)}>
@@ -305,10 +302,9 @@ export default function SalesView({
                         </span>
                       </td>
                       <td>
-                        <span className={`ui-badge ${PAYMENT_BADGE[sale.paymentMethod] || ""}`}>{sale.paymentMethod}</span>
+                        <span className={`ui-badge ${PAYMENT_BADGE[sale.paymentMethod] || ""}`}>{paymentLabel(sale.paymentMethod)}</span>
                       </td>
                       <td className="num sh-total">{money(sale.total)}</td>
-                      <td className={`num ${profit < 0 ? "profit-loss" : "sh-profit"}`}>{formatSignedAmount(profit)}</td>
                       <td className="sh-actions" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"

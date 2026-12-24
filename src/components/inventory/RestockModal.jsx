@@ -1,12 +1,11 @@
 import React from "react";
 import { Droplets } from "lucide-react";
 import Modal from "../common/Modal";
-import { blendCostPerLiter } from "../../services/inventoryService";
 import { amharicName } from "../../utils/productName";
 
 const QUICK_LITERS = [50, 100, 200, 400];
 
-const fmt = (value, digits = 2) =>
+const fmt = (value, digits) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export default function RestockModal({
@@ -15,18 +14,12 @@ export default function RestockModal({
   product,
   restockLiters,
   setRestockLiters,
-  restockCost,
-  setRestockCost,
   onSubmit,
-  currency = "ETB",
 }) {
   if (!product) return null;
 
   const stock = Number(product.stockLiters) || 0;
   const added = parseFloat(restockLiters) || 0;
-  const batchCost = parseFloat(restockCost);
-  const hasCost = restockCost !== "" && Number.isFinite(batchCost);
-  const newCost = hasCost ? blendCostPerLiter(stock, product.costPerLiter, added, batchCost) : Number(product.costPerLiter) || 0;
 
   return (
     <Modal
@@ -45,10 +38,8 @@ export default function RestockModal({
             <strong>{fmt(stock, 1)} L</strong>
           </div>
           <div>
-            <span>Current cost / L</span>
-            <strong>
-              {fmt(product.costPerLiter)} {currency}
-            </strong>
+            <span>After refill</span>
+            <strong>{fmt(stock + added, 1)} L</strong>
           </div>
         </div>
 
@@ -82,35 +73,7 @@ export default function RestockModal({
           </div>
         </div>
 
-        <div className="form-group">
-          <label className="form-label" htmlFor="restock-cost">
-            Batch cost per liter ({currency})
-          </label>
-          <input
-            id="restock-cost"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            className="form-input"
-            value={restockCost}
-            onChange={(e) => setRestockCost(e.target.value)}
-          />
-          <span className="input-hint">
-            Batch total: <strong>{fmt(added * (hasCost ? batchCost : 0))} {currency}</strong>
-          </span>
-        </div>
-
-        {added > 0 && (
-          <div className="modal-result">
-            <span>
-              New level <strong>{fmt(stock + added, 1)} L</strong>
-            </span>
-            <span>
-              Average cost <strong>{fmt(newCost)}</strong> / L
-            </span>
-          </div>
-        )}
+        <p className="input-hint">Record what you paid for this batch in Expenses.</p>
 
         <div className="modal-actions">
           <button type="button" className="btn-modal-cancel" onClick={onClose}>

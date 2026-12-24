@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { ArrowRight, ReceiptText } from "lucide-react";
 import { filterByWindow, getPeriodRange, paymentMix, summarize } from "../../services/dashboardStats";
 import { formatShopDate, formatShopTime } from "../../services/formatters";
+import { paymentLabel } from "../../constants/payments";
 import { amharicName } from "../../utils/productName";
 
 const LATEST_COUNT = 20;
@@ -74,7 +75,7 @@ export default function SalesOverview({ sales, products, currency, calendarSyste
         <dl className="rg-today-payments">
           {payments.map((payment) => (
             <div key={payment.method}>
-              <dt>{payment.method}</dt>
+              <dt>{paymentLabel(payment.method)}</dt>
               <dd>{money(payment.amount)}</dd>
             </div>
           ))}
@@ -106,7 +107,7 @@ export default function SalesOverview({ sales, products, currency, calendarSyste
                       {(sale.items || []).map((item) => `${liters(item.liters)} L ${amharicName(item)}`).join(" + ")}
                     </span>
                     <span className="db-activity-sub">
-                      {sale.customerName || "Walk-in Customer"} · {sale.paymentMethod || "Cash"} · {when(sale.date)}
+                      {sale.customerName || "Walk-in Customer"} · {paymentLabel(sale.paymentMethod)} · {when(sale.date)}
                     </span>
                   </span>
                   <span className="db-activity-amount is-in">{money(sale.total)}</span>

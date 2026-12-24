@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { Pencil, Plus, TriangleAlert, X } from "lucide-react";
+import { PAYMENT_METHODS, paymentLabel } from "../../constants/payments";
 import Modal from "../common/Modal";
 import { applySaleEditToStock, buildSaleLine, calculateCartTotals } from "../../services/saleService";
-import { formatSignedAmount, localDateKey } from "../../services/formatters";
+import { localDateKey } from "../../services/formatters";
 import EthDatePicker from "../common/EthDatePicker";
 import { amharicName } from "../../utils/productName";
 
 const WALK_IN = "Walk-in Customer";
-const PAYMENT_METHODS = ["Cash", "Telebirr", "CBE Birr"];
 
 const money = (value) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -223,7 +223,7 @@ export default function EditSaleModal({ sale, products, currency = "ETB", onSave
                 aria-pressed={form.paymentMethod === method}
                 onClick={() => set({ paymentMethod: method })}
               >
-                {method}
+                {paymentLabel(method)}
               </button>
             ))}
           </div>
@@ -291,16 +291,13 @@ export default function EditSaleModal({ sale, products, currency = "ETB", onSave
             </span>
           </div>
         ) : (
-          <div className={`modal-result${totals.estimatedProfit < 0 ? " is-bad" : ""}`} aria-live="polite">
+          <div className="modal-result" aria-live="polite">
             <span>
               New total{" "}
               <strong>
                 {money(totals.finalTotal)} {currency}
               </strong>
               {Number(sale.total) !== totals.finalTotal && <> (was {money(sale.total)})</>}
-            </span>
-            <span>
-              Profit <strong>{formatSignedAmount(totals.estimatedProfit)}</strong>
             </span>
           </div>
         )}

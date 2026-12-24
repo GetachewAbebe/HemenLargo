@@ -6,8 +6,8 @@ import {
   ChevronDown,
   Droplets,
   FlaskConical,
-  HandCoins,
   LayoutDashboard,
+  ReceiptText,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -36,6 +36,11 @@ import CashDrawerCard from "./dashboard/CashDrawerCard";
 import BatchProductionWidget from "./dashboard/BatchProductionWidget";
 
 const EMPTY_ARR = [];
+// Profit is a monthly result: Today and 7 days show the month so far.
+const PROFIT = {
+  month: { label: "Profit this month", compare: "last month" },
+  all: { label: "Profit, all time", compare: null },
+};
 // The chart never goes below one bar per day, so "Today" shows the week it belongs to.
 const CHART = {
   today: { series: "week", title: "Sales per day", text: "Last 7 days" },
@@ -49,9 +54,14 @@ const money = (value, digits = 2) =>
 
 const liters = (value) => (Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
 
+const summarizePrevious = (sales, expenses, range) =>
+  range
+    ? summarize(filterByWindow(sales, range.prevStart, range.prevEnd), filterByWindow(expenses, range.prevStart, range.prevEnd))
+    : null;
+
 function Delta({ current, previous, compare, invert = false }) {
   const change = percentChange(current, previous);
-  if (!compare) return <span className="stat-card-delta is-flat">All recorded sales</span>;
+  if (!compare) return <span className="stat-card-delta is-flat">All records</span>;
   if (change === null) return <span className="stat-card-delta is-flat">No data for {compare}</span>;
   const up = change >= 0;
   const good = invert ? !up : up;
@@ -92,13 +102,19 @@ export default function DashboardView() {
     [expenses, range]
   );
   const current = useMemo(() => summarize(periodSales, periodExpenses), [periodSales, periodExpenses]);
-  const previous = useMemo(
-    () =>
-      range
-        ? summarize(filterByWindow(sales, range.prevStart, range.prevEnd), filterByWindow(expenses, range.prevStart, range.prevEnd))
-        : null,
-    [sales, expenses, range]
-  );
+  const previous = useMemo(() => summarizePrevious(sales, expenses, range), [sales, expenses, range]);
+
+  const profitPeriod = period === "all" ? "all" : "month";
+  const profitInfo = PROFIT[profitPeriod];
+  const outcome = useMemo(() => {
+    const window = getPeriodRange(profitPeriod, now, calendarSystem);
+    return {
+      current: window
+        ? summarize(filterByWindow(sales, window.start, window.end), filterByWindow(expenses, window.start, window.end))
+        : summarize(sales, expenses),
+      previous: summarizePrevious(sales, expenses, window),
+    };
+  }, [sales, expenses, profitPeriod, now, calendarSystem]);
 
   const chart = CHART[period];
   const series = useMemo(
@@ -179,20 +195,20 @@ export default function DashboardView() {
           hero
           icon={Wallet}
           tone="var(--primary)"
-          label="Revenue"
+          label="Total sales"
           value={money(current.revenue)}
           unit={currency}
           sub={`${current.count} ${current.count === 1 ? "sale" : "sales"} · avg ${money(avgSale, 0)}`}
           footer={<Delta current={current.revenue} previous={prev.revenue} compare={compare} />}
         />
         <StatCard
-          icon={TrendingUp}
-          tone="var(--accent-emerald)"
-          label="Gross profit"
-          value={formatSignedAmount(current.profit)}
+          icon={ReceiptText}
+          tone="var(--accent-rose)"
+          label="Expenses"
+          value={money(current.expenses)}
           unit={currency}
-          sub={`${current.margin.toFixed(1)}% margin`}
-          footer={<Delta current={current.profit} previous={prev.profit} compare={compare} />}
+          sub={`${periodExpenses.length} ${periodExpenses.length === 1 ? "expense" : "expenses"}`}
+          footer={<Delta current={current.expenses} previous={prev.expenses} compare={compare} invert />}
         />
         <StatCard
           icon={Droplets}
@@ -204,18 +220,30 @@ export default function DashboardView() {
           footer={<Delta current={current.liters} previous={prev.liters} compare={compare} />}
         />
         <StatCard
-          icon={HandCoins}
-          tone={current.net < 0 ? "var(--accent-rose)" : "var(--accent-purple)"}
-          label="Net after expenses"
-          value={formatSignedAmount(current.net)}
+          icon={TrendingUp}
+          tone={outcome.current.profit < 0 ? "var(--accent-rose)" : "var(--accent-emerald)"}
+          label={profitInfo.label}
+          value={formatSignedAmount(outcome.current.profit)}
           unit={currency}
-          sub={`${money(current.operatingExpenses)} ${currency} spent, not counting chemicals`}
-          footer={<Delta current={current.net} previous={prev.net} compare={compare} />}
+          sub={`${money(outcome.current.revenue, 0)} sold − ${money(outcome.current.expenses, 0)} spent`}
+          footer={
+            <Delta current={outcome.current.profit} previous={outcome.previous?.profit} compare={profitInfo.compare} />
+          }
         />
       </div>
 
       {view === "report" ? (
-        <AnalyticsView sales={periodSales} expenses={periodExpenses} products={products} currency={currency} />
+        <AnalyticsView
+          sales={periodSales}
+          expenses={periodExpenses}
+          allSales={sales}
+          allExpenses={expenses}
+          products={products}
+          periodLabel={periodInfo.label}
+          currency={currency}
+          now={now}
+          calendarSystem={calendarSystem}
+        />
       ) : (
         <>
           <div className="db-row db-row--today">

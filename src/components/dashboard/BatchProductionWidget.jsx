@@ -79,7 +79,6 @@ export default function BatchProductionWidget({ products = [], currency = "ETB",
   const totalCost = Math.round(size * costPerLiter);
   const totalRetail = Math.round(size * retailRate);
   const profit = totalRetail - totalCost;
-  const margin = totalRetail > 0 ? Math.round((profit / totalRetail) * 100) : 0;
   const canMix = Boolean(tank && size > 0 && onRestockLiters);
 
   const pickFormula = (id) => {
@@ -206,10 +205,10 @@ export default function BatchProductionWidget({ products = [], currency = "ETB",
           </strong>
         </div>
         <div>
-          <span>Expected profit</span>
+          <span>Left after chemicals</span>
           <strong className={profit < 0 ? "profit-loss" : "pp-profit"}>
             {profit >= 0 ? "+" : ""}
-            {fmt(profit)} · {margin}%
+            {fmt(profit)}
           </strong>
         </div>
       </div>

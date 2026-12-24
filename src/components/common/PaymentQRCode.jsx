@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { paymentLabel } from "../../constants/payments";
 import QRCode from "qrcode";
 
 export default function PaymentQRCode({
@@ -40,7 +41,7 @@ export default function PaymentQRCode({
     <div className="receipt-qr-section">
       <div className="qr-badge-title">
         {isDigital ? (
-          <span>Scan to pay with {paymentMethod}</span>
+          <span>Scan to pay with {paymentLabel(paymentMethod)}</span>
         ) : (
           <span>Receipt check code</span>
         )}
@@ -50,7 +51,7 @@ export default function PaymentQRCode({
         <div className="qr-image-wrapper">
           <img
             src={qrDataUrl}
-            alt={`${paymentMethod} Payment QR Code`}
+            alt={`${paymentLabel(paymentMethod)} Payment QR Code`}
             className="receipt-qr-img"
             width={120}
             height={120}
@@ -61,7 +62,7 @@ export default function PaymentQRCode({
       )}
 
       <div className="qr-account-info">
-        <span className="qr-channel-name">{paymentMethod}: <strong>{accountPhone}</strong></span>
+        <span className="qr-channel-name">{paymentLabel(paymentMethod)}: <strong>{accountPhone}</strong></span>
         <span className="qr-amount-text">
           Amount: <strong>{Number(totalAmount).toLocaleString("en-US", { minimumFractionDigits: 2 })} {currency}</strong>
         </span>

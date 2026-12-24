@@ -341,12 +341,6 @@
   color: var(--text-muted);
 }
 
-@container (min-width: 520px) {
-  .inv-card-prices:not(.inv-card-pace) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 @container (max-width: 380px) {
   .inv-day:nth-child(even) small {
     visibility: hidden;

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { Check, PackagePlus } from "lucide-react";
 import Modal from "../common/Modal";
 import { BEREKINA, LARGO } from "../../utils/productName";
@@ -24,19 +24,6 @@ export default function AddProductModal({
   currency = "ETB",
 }) {
   const selectedType = PRODUCT_TYPES.find((type) => type.id === newProduct.category) || PRODUCT_TYPES[0];
-  const { profit, marginPct, isProfitable, isThin } = useMemo(() => {
-    const price = parseFloat(newProduct.pricePerLiter) || 0;
-    const cost = parseFloat(newProduct.costPerLiter) || 0;
-    const margin = price > 0 ? ((price - cost) / price) * 100 : 0;
-
-    return {
-      profit: price - cost,
-      marginPct: margin.toFixed(1),
-      isProfitable: price > cost,
-      isThin: price > cost && margin < 25,
-    };
-  }, [newProduct.pricePerLiter, newProduct.costPerLiter]);
-
   const updateField = (field) => (event) => {
     setNewProduct((current) => ({ ...current, [field]: event.target.value }));
   };
@@ -112,22 +99,6 @@ export default function AddProductModal({
 
         <div className="form-group-row">
           <div className="form-group">
-            <label className="form-label" htmlFor="add-product-cost">
-              Production cost · 1 L ({currency})
-            </label>
-            <input
-              id="add-product-cost"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              className="form-input"
-              placeholder="Enter cost"
-              value={newProduct.costPerLiter}
-              onChange={updateField("costPerLiter")}
-            />
-          </div>
-          <div className="form-group">
             <label className="form-label" htmlFor="add-product-opening-stock">
               Liters in tank now
             </label>
@@ -143,35 +114,21 @@ export default function AddProductModal({
               onChange={updateField("stockLiters")}
             />
           </div>
-        </div>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="add-product-low-stock">
-            Low-stock alert (L)
-          </label>
-          <input
-            id="add-product-low-stock"
-            type="number"
-            min="0"
-            step="0.1"
-            required
-            className="form-input"
-            value={newProduct.minStockAlert}
-            onChange={updateField("minStockAlert")}
-          />
-        </div>
-
-        <div className={`modal-result${!isProfitable ? " is-bad" : isThin ? " is-warn" : ""}`} aria-live="polite">
-          <span>
-            Profit per liter{" "}
-            <strong>
-              {profit >= 0 ? "+" : ""}
-              {profit.toFixed(2)} {currency}
-            </strong>
-          </span>
-          <span>
-            Margin <strong>{marginPct}%</strong>
-          </span>
+          <div className="form-group">
+            <label className="form-label" htmlFor="add-product-low-stock">
+              Low-stock alert (L)
+            </label>
+            <input
+              id="add-product-low-stock"
+              type="number"
+              min="0"
+              step="0.1"
+              required
+              className="form-input"
+              value={newProduct.minStockAlert}
+              onChange={updateField("minStockAlert")}
+            />
+          </div>
         </div>
 
         <div className="modal-actions">

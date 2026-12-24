@@ -999,16 +999,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rg-checkout-meta .is-profit {
-  color: var(--accent-emerald);
-  font-weight: 600;
-}
-
-.rg-checkout-meta .is-loss {
-  color: var(--accent-rose);
-  font-weight: 600;
-}
-
 .rg-checkout-meta .is-past {
   color: #b45309;
   font-weight: 600;
@@ -1150,14 +1140,6 @@
 
 .rg-checkout-total small {
   color: rgba(255, 255, 255, 0.75);
-}
-
-.rg-checkout-meta .is-profit {
-  color: #a7f3d0;
-}
-
-.rg-checkout-meta .is-loss {
-  color: #fecdd3;
 }
 
 .rg-checkout-meta .is-past {

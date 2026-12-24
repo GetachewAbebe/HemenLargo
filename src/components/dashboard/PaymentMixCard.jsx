@@ -1,4 +1,5 @@
 import React from "react";
+import { paymentLabel } from "../../constants/payments";
 import { Banknote, CreditCard, Landmark, Smartphone, Wallet } from "lucide-react";
 
 const money = (value, digits = 2) =>
@@ -31,7 +32,7 @@ export default function PaymentMixCard({ mix, periodLabel, currency, onRecordSal
             <Banknote size={22} />
           </span>
           <strong>No payments {periodLabel}</strong>
-          <span>Cash, Telebirr and CBE Birr totals show up here after the first sale.</span>
+          <span>Cash, Telebirr and CBE totals show up here after the first sale.</span>
           <button
             type="button"
             className="ui-btn ui-btn--primary ui-btn--sm"
@@ -47,7 +48,7 @@ export default function PaymentMixCard({ mix, periodLabel, currency, onRecordSal
               <span
                 key={m.method}
                 style={{ width: `${m.share}%`, background: methodStyle(m.method).color }}
-                title={`${m.method} ${m.share.toFixed(0)}%`}
+                title={`${paymentLabel(m.method)} ${m.share.toFixed(0)}%`}
               />
             ))}
           </div>
@@ -61,7 +62,7 @@ export default function PaymentMixCard({ mix, periodLabel, currency, onRecordSal
                   </span>
                   <div className="db-mix-main">
                     <div className="db-mix-line">
-                      <span className="db-mix-name">{m.method}</span>
+                      <span className="db-mix-name">{paymentLabel(m.method)}</span>
                       <span className="db-mix-amount">
                         {money(m.amount, 0)} <small>{currency}</small>
                       </span>

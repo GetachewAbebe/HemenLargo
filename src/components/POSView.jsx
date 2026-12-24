@@ -7,7 +7,7 @@ import PaymentSection from "./pos/PaymentSection";
 import SalesOverview from "./pos/SalesOverview";
 import SaleOptions from "./pos/SaleOptions";
 import { createRecordId } from "../utils/ids";
-import { formatSignedAmount, localDateKey } from "../services/formatters";
+import { localDateKey } from "../services/formatters";
 import { buildSaleLine, calculateCartTotals } from "../services/saleService";
 import { OWN_BOTTLE_DISCOUNT } from "../constants/containers";
 import { useNow } from "../hooks/useNow";
@@ -162,7 +162,6 @@ export default function POSView(props) {
   };
 
   const { grossSubtotal: subtotal, finalTotal, estimatedProfit, totalLiters } = calculateCartTotals(cart, discount);
-  const isLoss = estimatedProfit < 0;
   const received = parseFloat(cashReceived) || 0;
   const changeDue = received > 0 ? Math.max(0, Number((received - finalTotal).toFixed(2))) : 0;
 
@@ -405,21 +404,17 @@ export default function POSView(props) {
                 {money(finalTotal)} <small>{currency}</small>
               </strong>
             </span>
-            <span className="rg-checkout-meta">
-              {Number(discount) > 0 && (
-                <>
-                  {money(subtotal)} − {money(Number(discount))}
-                  {ownBottle ? " own bottle" : " discount"} ·{" "}
-                </>
-              )}
-              <span className={isLoss ? "is-loss" : "is-profit"}>
-                {isLoss ? "Loss " : "Profit "}
-                {formatSignedAmount(estimatedProfit)}
+            {(Number(discount) > 0 || isBackDated) && (
+              <span className="rg-checkout-meta">
+                {Number(discount) > 0 &&
+                  `${money(subtotal)} − ${money(Number(discount))} ${ownBottle ? "own bottle" : "discount"}`}
+                {isBackDated && (
+                  <span className="is-past">
+                    {Number(discount) > 0 && " · "}dated {formatEthiopianDate(saleDateFor(dayValue), "amharic")}
+                  </span>
+                )}
               </span>
-              {isBackDated && (
-                <span className="is-past"> · dated {formatEthiopianDate(saleDateFor(dayValue), "amharic")}</span>
-              )}
-            </span>
+            )}
           </div>
           <button
             type="button"
