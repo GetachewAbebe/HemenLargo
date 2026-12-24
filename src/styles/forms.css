@@ -77,3 +77,32 @@ textarea.form-input {
   background: var(--primary-tint);
   color: var(--primary-strong);
 }
+
+/* Search field with a leading icon (history, inventory, expenses). */
+.rg-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  max-width: 360px;
+}
+
+.rg-search > svg {
+  position: absolute;
+  left: 12px;
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+.rg-search input {
+  width: 100%;
+  height: 40px;
+  padding-left: 38px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.rg-search:focus-within > svg {
+  color: var(--primary);
+}

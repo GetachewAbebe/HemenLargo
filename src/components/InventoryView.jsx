@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
-import { PackagePlus, Search } from "lucide-react";
+import { AlertTriangle, Coins, Droplets, PackagePlus, Search, TrendingUp } from "lucide-react";
+import StatCard from "./common/StatCard";
 import { useApp } from "../context";
 import ProductCard from "./inventory/ProductCard";
 import RestockModal from "./inventory/RestockModal";
@@ -151,29 +152,45 @@ export default function InventoryView(props) {
     (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
   const stats = [
-    { label: "Liquid in tanks", value: totalLitersInStock.toLocaleString("en-US"), unit: "L", sub: `${products.length} products` },
-    { label: "Stock value at cost", value: money(totalStockCostValue), unit: currency, sub: "What the stock cost you" },
-    { label: "Stock value at retail", value: money(totalPotentialRetail), unit: currency, sub: "If every liter sells", tone: "profit" },
     {
+      hero: true,
+      icon: Droplets,
+      label: "Liquid in tanks",
+      value: totalLitersInStock.toLocaleString("en-US"),
+      unit: "L",
+      sub: `${products.length} ${products.length === 1 ? "product" : "products"}`,
+    },
+    {
+      icon: Coins,
+      tone: "var(--accent-purple)",
+      label: "Stock value at cost",
+      value: money(totalStockCostValue),
+      unit: currency,
+      sub: "What the stock cost you",
+    },
+    {
+      icon: TrendingUp,
+      tone: "var(--accent-emerald)",
+      label: "Stock value at retail",
+      value: money(totalPotentialRetail),
+      unit: currency,
+      sub: "If every liter sells",
+    },
+    {
+      icon: AlertTriangle,
+      tone: lowStockCount > 0 ? "var(--accent-amber)" : "var(--accent-emerald)",
       label: "Tanks to refill",
       value: lowStockCount,
       unit: lowStockCount === 1 ? "tank" : "tanks",
       sub: lowStockCount > 0 ? "At or below their alert level" : "All tanks are above alert level",
-      tone: lowStockCount > 0 ? "loss" : undefined,
     },
   ];
 
   return (
     <div className="pg-page animate-fade">
-      <div className="sh-stats">
-        {stats.map((stat) => (
-          <div key={stat.label} className="sh-stat ui-card">
-            <span className="sh-stat-label">{stat.label}</span>
-            <strong className={`sh-stat-value${stat.tone ? ` is-${stat.tone}` : ""}`}>
-              {stat.value} <small>{stat.unit}</small>
-            </strong>
-            <span className="sh-stat-sub">{stat.sub}</span>
-          </div>
+      <div className="stat-grid">
+        {stats.map(({ label, ...stat }) => (
+          <StatCard key={label} label={label} {...stat} />
         ))}
       </div>
 

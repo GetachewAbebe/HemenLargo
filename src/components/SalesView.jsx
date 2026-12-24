@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Download, Pencil, ReceiptText, Search, Trash2 } from "lucide-react";
+import { Download, Droplets, Pencil, ReceiptText, Search, Trash2, TrendingUp, Wallet } from "lucide-react";
+import StatCard from "./common/StatCard";
 import { soundFX } from "../utils/audio";
 import { formatEthiopianDate, isSameEthiopianDay, isSameEthiopianMonth } from "../utils/ethiopianDate";
 import { formatShopDate, formatShopTime, formatSignedAmount, localDateKey } from "../services/formatters";
@@ -141,29 +142,45 @@ export default function SalesView({
   };
 
   const stats = [
-    { label: "Revenue", value: `${money(totals.revenue)}`, unit: currency, sub: `${filtered.length} ${filtered.length === 1 ? "sale" : "sales"}` },
     {
+      hero: true,
+      icon: Wallet,
+      label: "Revenue",
+      value: money(totals.revenue),
+      unit: currency,
+      sub: `${filtered.length} ${filtered.length === 1 ? "sale" : "sales"}`,
+    },
+    {
+      icon: TrendingUp,
+      tone: totals.profit < 0 ? "var(--accent-rose)" : "var(--accent-emerald)",
       label: "Gross profit",
       value: formatSignedAmount(totals.profit),
       unit: currency,
       sub: totals.revenue > 0 ? `${((totals.profit / totals.revenue) * 100).toFixed(1)}% margin` : "No sales",
-      tone: totals.profit < 0 ? "loss" : "profit",
     },
-    { label: "Liters sold", value: totals.liters.toFixed(1), unit: "L", sub: "Across all products" },
-    { label: "Average sale", value: money(totals.average), unit: currency, sub: "Per receipt" },
+    {
+      icon: Droplets,
+      tone: "var(--accent-cyan)",
+      label: "Liters sold",
+      value: totals.liters.toFixed(1),
+      unit: "L",
+      sub: "Across all products",
+    },
+    {
+      icon: ReceiptText,
+      tone: "var(--accent-purple)",
+      label: "Average sale",
+      value: money(totals.average),
+      unit: currency,
+      sub: "Per receipt",
+    },
   ];
 
   return (
     <div className="sh-history">
-      <div className="sh-stats">
-        {stats.map((stat) => (
-          <div key={stat.label} className="sh-stat ui-card">
-            <span className="sh-stat-label">{stat.label}</span>
-            <strong className={`sh-stat-value${stat.tone ? ` is-${stat.tone}` : ""}`}>
-              {stat.value} <small>{stat.unit}</small>
-            </strong>
-            <span className="sh-stat-sub">{stat.sub}</span>
-          </div>
+      <div className="stat-grid">
+        {stats.map(({ label, ...stat }) => (
+          <StatCard key={label} label={label} {...stat} />
         ))}
       </div>
 

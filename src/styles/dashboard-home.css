@@ -34,15 +34,15 @@
   box-shadow: inset 0 0 0 1px var(--glass-border-teal);
 }
 
-/* ---------- KPI cards ---------- */
+/* ---------- Stat cards (shared: dashboard, history, inventory, expenses) ---------- */
 
-.db-kpis {
+.stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
-.db-kpi {
+.stat-card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -51,7 +51,7 @@
   overflow: hidden;
 }
 
-.db-kpi::before {
+.stat-card::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -59,13 +59,13 @@
   background: var(--kpi-color);
 }
 
-.db-kpi-top {
+.stat-card-top {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.db-kpi-icon {
+.stat-card-icon {
   width: 34px;
   height: 34px;
   flex-shrink: 0;
@@ -76,13 +76,13 @@
   background: color-mix(in srgb, var(--kpi-color) 12%, transparent);
 }
 
-.db-kpi-label {
+.stat-card-label {
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-muted);
 }
 
-.db-kpi-value {
+.stat-card-value {
   margin-top: 4px;
   font-family: var(--font-heading);
   font-size: 1.6rem;
@@ -92,18 +92,18 @@
   line-height: 1.15;
 }
 
-.db-kpi-value small {
+.stat-card-value small {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-subtle);
 }
 
-.db-kpi-sub {
+.stat-card-sub {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
 
-.db-kpi-delta {
+.stat-card-delta {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -116,23 +116,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-.db-kpi-delta span {
+.stat-card-delta span {
   margin-left: 3px;
   font-weight: 500;
   opacity: 0.85;
 }
 
-.db-kpi-delta.is-up {
+.stat-card-delta.is-up {
   color: var(--accent-emerald);
   background: var(--emerald-tint);
 }
 
-.db-kpi-delta.is-down {
+.stat-card-delta.is-down {
   color: var(--accent-rose);
   background: var(--rose-tint);
 }
 
-.db-kpi-delta.is-flat {
+.stat-card-delta.is-flat {
   padding-left: 8px;
   color: var(--text-subtle);
   background: var(--bg-subtle);
@@ -668,7 +668,7 @@ button.db-activity-row:hover {
 }
 
 @media (max-width: 1100px) {
-  .db-kpis {
+  .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -705,34 +705,34 @@ button.db-activity-row:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .db-kpi-value {
+  .stat-card-value {
     font-size: 1.3rem;
   }
 }
 
 @media (max-width: 480px) {
-  .db-kpis {
+  .stat-grid {
     gap: 10px;
   }
 
-  .db-kpi {
+  .stat-card {
     padding: 12px;
   }
 
-  .db-kpi-icon {
+  .stat-card-icon {
     width: 28px;
     height: 28px;
   }
 
-  .db-kpi-value {
+  .stat-card-value {
     font-size: 1.1rem;
   }
 
-  .db-kpi-sub {
+  .stat-card-sub {
     font-size: 0.72rem;
   }
 
-  .db-kpi-delta span {
+  .stat-card-delta span {
     display: none;
   }
 }
@@ -811,7 +811,7 @@ button.db-activity-row:hover {
 /* ---------- Visual theme ---------- */
 
 /* KPI cards: soft tint of their own color; revenue is the hero. */
-.db-kpi {
+.stat-card {
   border: 1px solid color-mix(in srgb, var(--kpi-color) 18%, var(--border-light));
   background:
     radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--kpi-color) 14%, transparent), transparent 55%),
@@ -819,55 +819,58 @@ button.db-activity-row:hover {
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.db-kpi:hover {
+.stat-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--kpi-color) 55%, transparent);
 }
 
-.db-kpi::before {
+.stat-card::before {
   display: none;
 }
 
-.db-kpi-icon {
+.stat-card-icon {
   background: var(--kpi-color);
   color: #fff;
   box-shadow: 0 4px 10px -3px color-mix(in srgb, var(--kpi-color) 60%, transparent);
 }
 
-.db-kpi-value {
-  color: color-mix(in srgb, var(--kpi-color) 45%, var(--text-main));
-}
 
-.db-kpi--hero {
+
+.stat-card--hero {
   border: none;
   background:
     radial-gradient(circle at 95% -20%, rgba(255, 255, 255, 0.28), transparent 50%),
-    linear-gradient(130deg, #0f766e 0%, #0d9488 55%, #14b8a6 100%);
+    linear-gradient(
+      130deg,
+      color-mix(in srgb, var(--kpi-color) 78%, #000) 0%,
+      var(--kpi-color) 55%,
+      color-mix(in srgb, var(--kpi-color) 72%, #fff) 100%
+    );
   color: #fff;
-  box-shadow: 0 12px 28px -12px rgba(13, 148, 136, 0.65);
+  box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--kpi-color) 70%, transparent);
 }
 
-.db-kpi--hero .db-kpi-icon {
+.stat-card--hero .stat-card-icon {
   background: rgba(255, 255, 255, 0.2);
   box-shadow: none;
 }
 
-.db-kpi--hero .db-kpi-label,
-.db-kpi--hero .db-kpi-sub {
+.stat-card--hero .stat-card-label,
+.stat-card--hero .stat-card-sub {
   color: rgba(255, 255, 255, 0.85);
 }
 
-.db-kpi--hero .db-kpi-value,
-.db-kpi--hero .db-kpi-value small {
+.stat-card--hero .stat-card-value,
+.stat-card--hero .stat-card-value small {
   color: #fff;
 }
 
-.db-kpi--hero .db-kpi-delta {
+.stat-card--hero .stat-card-delta {
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
 }
 
-.db-kpi--hero .db-kpi-delta span {
+.stat-card--hero .stat-card-delta span {
   color: rgba(255, 255, 255, 0.85);
 }
 

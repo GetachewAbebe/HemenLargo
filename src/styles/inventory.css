@@ -161,9 +161,9 @@
 }
 
 .inv-card-prices dd small {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  opacity: 0.8;
+  color: var(--text-subtle);
 }
 
 .inv-card-prices dd.is-profit {
@@ -172,13 +172,6 @@
 
 .inv-card-prices dd.is-loss {
   color: var(--accent-rose);
-}
-
-.inv-card-currency {
-  margin: -10px 0 0;
-  font-size: 0.7rem;
-  color: var(--text-subtle);
-  text-align: right;
 }
 
 .inv-card-actions {
@@ -201,4 +194,33 @@
   align-items: center;
   gap: 6px;
   margin: 0;
+}
+
+/* ---------- Premium theme ---------- */
+
+.inv-card {
+  border-color: color-mix(in srgb, var(--tile-color) 16%, var(--border-light));
+  background:
+    radial-gradient(360px 160px at 100% 0%, color-mix(in srgb, var(--tile-color) 12%, transparent), transparent 70%),
+    var(--bg-surface);
+}
+
+.inv-card::before {
+  height: 4px;
+  background: linear-gradient(90deg, var(--tile-color), color-mix(in srgb, var(--tile-color) 50%, #fff));
+}
+
+.inv-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -16px color-mix(in srgb, var(--tile-color) 50%, transparent);
+}
+
+.inv-card-mark {
+  background: var(--tile-color);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--tile-color) 70%, transparent);
+}
+
+.inv-card-stock strong {
+  color: color-mix(in srgb, var(--tile-color) 55%, var(--text-main));
 }

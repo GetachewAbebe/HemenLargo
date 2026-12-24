@@ -311,3 +311,11 @@
     display: none;
   }
 }
+
+/* Matches the deep teal sidebar inside the app. */
+.auth-brand-panel {
+  background:
+    radial-gradient(520px 360px at 0% 0%, rgba(45, 212, 191, 0.28), transparent 70%),
+    radial-gradient(420px 320px at 100% 100%, rgba(34, 211, 238, 0.14), transparent 70%),
+    linear-gradient(160deg, #0b3b37 0%, #0a2f2c 55%, #08231f 100%);
+}

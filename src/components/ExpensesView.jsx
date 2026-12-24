@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Pencil, Plus, Search, Trash2, Wallet } from "lucide-react";
+import { Building2, FlaskConical, Pencil, Plus, Search, Trash2, Users, Wallet } from "lucide-react";
+import StatCard from "./common/StatCard";
 import { useApp } from "../context";
 import { useNow } from "../hooks/useNow";
 import { formatShopDate, formatShopTime } from "../services/formatters";
@@ -93,44 +94,45 @@ export default function ExpensesView() {
 
   const stats = [
     {
+      hero: true,
+      icon: Wallet,
+      tone: "var(--accent-rose)",
       label: "Total spent",
       value: money(totals.total),
+      unit: currency,
       sub: `${plural(periodExpenses.length, "expense")} · ${periodLabel}`,
-      tone: totals.total > 0 ? "loss" : undefined,
     },
     {
+      icon: FlaskConical,
+      tone: "#0d9488",
       label: "Chemicals",
       value: money(chemical.amount),
-      sub:
-        chemical.liters > 0
-          ? `${chemical.liters.toLocaleString("en-US")} L bought`
-          : plural(chemical.count, "purchase"),
+      unit: currency,
+      sub: chemical.liters > 0 ? `${chemical.liters.toLocaleString("en-US")} L bought` : plural(chemical.count, "purchase"),
     },
     {
+      icon: Users,
+      tone: "#2563eb",
       label: "Salaries",
       value: money(totals.byCategory.Salary.amount),
+      unit: currency,
       sub: plural(totals.byCategory.Salary.count, "payment"),
     },
     {
+      icon: Building2,
+      tone: "#d97706",
       label: "Rent",
       value: money(totals.byCategory.Rent.amount),
+      unit: currency,
       sub: plural(totals.byCategory.Rent.count, "payment"),
     },
   ];
 
   return (
     <div className="pg-page animate-fade">
-      <div className="sh-stats">
-        {stats.map((stat) => (
-          <div key={stat.label} className="sh-stat ui-card">
-            <span className="sh-stat-label">{stat.label}</span>
-            <strong
-              className={`sh-stat-value${stat.tone ? ` is-${stat.tone}` : ""}`}
-            >
-              {stat.value} <small>{currency}</small>
-            </strong>
-            <span className="sh-stat-sub">{stat.sub}</span>
-          </div>
+      <div className="stat-grid">
+        {stats.map(({ label, ...stat }) => (
+          <StatCard key={label} label={label} {...stat} />
         ))}
       </div>
 
@@ -151,9 +153,7 @@ export default function ExpensesView() {
           </div>
           <div className="ex-split-legend">
             {[...EXPENSE_CATEGORIES, OTHER]
-              .filter(
-                (c) => c.id !== "Other" || totals.byCategory.Other.amount > 0,
-              )
+              .filter((c) => totals.byCategory[c.id].amount > 0)
               .map((c) => (
                 <span key={c.id}>
                   <i style={{ background: c.color }} aria-hidden="true" />
@@ -271,7 +271,7 @@ export default function ExpensesView() {
                       </span>
                     </td>
                     <td className="ex-method">{exp.paymentMethod || "Cash"}</td>
-                    <td className="num ex-amount">−{money(exp.amount)}</td>
+                    <td className="num ex-amount">{money(exp.amount)}</td>
                     {isOwner && (
                       <td className="sh-actions">
                         <button

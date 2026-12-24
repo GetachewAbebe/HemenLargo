@@ -58,15 +58,21 @@ export default function ProductCard({ product, currency, onRefill, onEdit, onDel
       <dl className="inv-card-prices">
         <div>
           <dt>Price / 1 L</dt>
-          <dd>{fmt(price)}</dd>
+          <dd>
+            {fmt(price)} <small>{currency}</small>
+          </dd>
         </div>
         <div>
           <dt>Price / 0.5 L</dt>
-          <dd>{fmt(halfPrice)}</dd>
+          <dd>
+            {fmt(halfPrice)} <small>{currency}</small>
+          </dd>
         </div>
         <div>
           <dt>Cost / 1 L</dt>
-          <dd>{fmt(cost)}</dd>
+          <dd>
+            {fmt(cost)} <small>{currency}</small>
+          </dd>
         </div>
         <div>
           <dt>Profit / 1 L</dt>
@@ -76,7 +82,6 @@ export default function ProductCard({ product, currency, onRefill, onEdit, onDel
           </dd>
         </div>
       </dl>
-      <p className="inv-card-currency">Prices in {currency}</p>
 
       <footer className="inv-card-actions">
         <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => onRefill(product)}>

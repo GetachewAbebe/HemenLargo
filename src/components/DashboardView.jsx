@@ -33,6 +33,7 @@ import {
   summarize,
 } from "../services/dashboardStats";
 import AnalyticsView from "./AnalyticsView";
+import StatCard from "./common/StatCard";
 import RevenueChart from "./dashboard/RevenueChart";
 import CashDrawerCard from "./dashboard/CashDrawerCard";
 import BatchProductionWidget from "./dashboard/BatchProductionWidget";
@@ -55,35 +56,17 @@ const liters = (value) => (Number(value) || 0).toLocaleString("en-US", { maximum
 
 function Delta({ current, previous, compare, invert = false }) {
   const change = percentChange(current, previous);
-  if (!compare) return <span className="db-kpi-delta is-flat">All recorded sales</span>;
-  if (change === null) return <span className="db-kpi-delta is-flat">No data for {compare}</span>;
+  if (!compare) return <span className="stat-card-delta is-flat">All recorded sales</span>;
+  if (change === null) return <span className="stat-card-delta is-flat">No data for {compare}</span>;
   const up = change >= 0;
   const good = invert ? !up : up;
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className={`db-kpi-delta ${Math.abs(change) < 0.5 ? "is-flat" : good ? "is-up" : "is-down"}`}>
+    <span className={`stat-card-delta ${Math.abs(change) < 0.5 ? "is-flat" : good ? "is-up" : "is-down"}`}>
       <Icon size={14} />
       {Math.abs(change).toLocaleString("en-US", { maximumFractionDigits: Math.abs(change) < 10 ? 1 : 0 })}%
       <span>vs {compare}</span>
     </span>
-  );
-}
-
-function KpiCard({ icon: Icon, tone, label, value, unit, sub, delta, hero = false }) {
-  return (
-    <div className={`ui-card db-kpi${hero ? " db-kpi--hero" : ""}`} style={{ "--kpi-color": tone }}>
-      <div className="db-kpi-top">
-        <span className="db-kpi-icon">
-          <Icon size={18} />
-        </span>
-        <span className="db-kpi-label">{label}</span>
-      </div>
-      <div className="db-kpi-value">
-        {value} {unit && <small>{unit}</small>}
-      </div>
-      {sub && <div className="db-kpi-sub">{sub}</div>}
-      {delta}
-    </div>
   );
 }
 
@@ -216,8 +199,8 @@ export default function DashboardView() {
         </div>
       </div>
 
-      <div className="db-kpis">
-        <KpiCard
+      <div className="stat-grid">
+        <StatCard
           hero
           icon={Wallet}
           tone="var(--primary)"
@@ -225,34 +208,34 @@ export default function DashboardView() {
           value={money(current.revenue)}
           unit={currency}
           sub={`${current.count} ${current.count === 1 ? "sale" : "sales"} · avg ${money(avgSale, 0)}`}
-          delta={<Delta current={current.revenue} previous={prev.revenue} compare={compare} />}
+          footer={<Delta current={current.revenue} previous={prev.revenue} compare={compare} />}
         />
-        <KpiCard
+        <StatCard
           icon={TrendingUp}
           tone="var(--accent-emerald)"
           label="Gross profit"
           value={formatSignedAmount(current.profit)}
           unit={currency}
           sub={`${current.margin.toFixed(1)}% margin`}
-          delta={<Delta current={current.profit} previous={prev.profit} compare={compare} />}
+          footer={<Delta current={current.profit} previous={prev.profit} compare={compare} />}
         />
-        <KpiCard
+        <StatCard
           icon={Droplets}
           tone="var(--accent-cyan)"
           label="Liters sold"
           value={liters(current.liters)}
           unit="L"
           sub={`${tanks.reduce((sum, t) => sum + t.stock, 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} L left in tanks`}
-          delta={<Delta current={current.liters} previous={prev.liters} compare={compare} />}
+          footer={<Delta current={current.liters} previous={prev.liters} compare={compare} />}
         />
-        <KpiCard
+        <StatCard
           icon={HandCoins}
           tone={current.net < 0 ? "var(--accent-rose)" : "var(--accent-purple)"}
           label="Net after expenses"
           value={formatSignedAmount(current.net)}
           unit={currency}
           sub={`${money(current.expenses)} ${currency} spent`}
-          delta={<Delta current={current.net} previous={prev.net} compare={compare} />}
+          footer={<Delta current={current.net} previous={prev.net} compare={compare} />}
         />
       </div>
 
@@ -439,7 +422,7 @@ export default function DashboardView() {
                 aria-expanded={showPlanner}
                 onClick={() => setShowPlanner((open) => !open)}
               >
-                <span className="db-kpi-icon" style={{ "--kpi-color": "var(--accent-purple)" }}>
+                <span className="stat-card-icon" style={{ "--kpi-color": "var(--accent-purple)" }}>
                   <FlaskConical size={18} />
                 </span>
                 <span className="db-planner-text">
