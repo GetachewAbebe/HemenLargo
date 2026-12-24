@@ -44,3 +44,24 @@
   font-size: 1.1rem;
   font-weight: 700;
 }
+
+/* The total and its four parts in one row; on smaller screens the total gets its own row. */
+.stat-grid.stat-grid--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1280px) {
+  .stat-grid.stat-grid--five {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stat-grid.stat-grid--five > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .stat-grid.stat-grid--five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

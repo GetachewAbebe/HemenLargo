@@ -9,6 +9,9 @@ import EthDatePicker from "../common/EthDatePicker";
 
 const QUICK_LITERS = [10, 20, 50, 100, 200];
 
+// One tap fills in what it was for.
+const QUICK_TITLES = { Other: ["Water", "Salt"] };
+
 const EMPTY = {
   title: "",
   category: "Chemical",
@@ -23,6 +26,7 @@ const PLACEHOLDERS = {
   Chemical: "e.g. SLES 50 kg drum",
   Salary: "e.g. Mixing technician, Tahsas salary",
   Rent: "e.g. Shop rent for Tahsas",
+  Other: "e.g. Water or salt",
 };
 
 // "50 L @ 70.00 ETB/L · rest" → "rest": the calculation is re-added from the fields on save.
@@ -91,6 +95,11 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
     const r = toNumber(value);
     set({ pricePerLiter: value, ...(liters && r !== null ? { amount: (liters * r).toFixed(2) } : {}) });
   };
+  // "Water" or "Salt" tapped under Other doesn't stay behind when another category is picked.
+  const setCategory = (category) => {
+    const isQuickTitle = QUICK_TITLES[form.category]?.includes(form.title);
+    set({ category, ...(isQuickTitle && category !== form.category ? { title: "" } : {}) });
+  };
   const setAmount = (value) => {
     const a = toNumber(value);
     set({ amount: value, ...(isChemical && liters && a !== null ? { pricePerLiter: (a / liters).toFixed(2) } : {}) });
@@ -115,20 +124,20 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
       icon={Wallet}
       tone="var(--accent-rose)"
       title={isEdit ? "Edit expense" : "Record expense"}
-      subtitle={isEdit ? "Correct the amount, category, date or note." : "Money that left the shop: chemicals, salaries or rent."}
+      subtitle={isEdit ? "Correct the amount, category, date or note." : "Money that left the shop: chemicals, salaries, rent, water or salt."}
       maxWidth="540px"
     >
       <form onSubmit={submit} className="modal-form">
         <div className="form-group" role="group" aria-label="Category">
           <span className="form-label">Category</span>
-          <div className="option-cards">
+          <div className="option-cards option-cards--two">
             {EXPENSE_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 className={`option-card${form.category === cat.id ? " is-selected" : ""}`}
                 aria-pressed={form.category === cat.id}
-                onClick={() => set({ category: cat.id })}
+                onClick={() => setCategory(cat.id)}
               >
                 <span className="option-card-mark" style={{ background: cat.color }} />
                 <span className="option-card-text">
@@ -154,6 +163,21 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
             value={form.title}
             onChange={(e) => set({ title: e.target.value })}
           />
+          {QUICK_TITLES[form.category] && (
+            <div className="chip-row">
+              {QUICK_TITLES[form.category].map((title) => (
+                <button
+                  key={title}
+                  type="button"
+                  className={`chip${form.title === title ? " is-selected" : ""}`}
+                  aria-pressed={form.title === title}
+                  onClick={() => set({ title })}
+                >
+                  {title}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {isChemical && (

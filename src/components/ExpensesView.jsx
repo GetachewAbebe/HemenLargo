@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Building2, FlaskConical, Pencil, Plus, Search, Trash2, Users, Wallet } from "lucide-react";
+import { Building2, Droplet, FlaskConical, Pencil, Plus, Search, Trash2, Users, Wallet } from "lucide-react";
 import StatCard from "./common/StatCard";
 import { paymentLabel } from "../constants/payments";
 import { useApp } from "../context";
@@ -18,8 +18,8 @@ import {
 } from "./expenses/expenseCategories";
 
 const EMPTY_ARR = [];
-const OTHER = { id: "Other", label: "Other", color: "#94a3b8" };
-const MAIN_IDS = new Set(EXPENSE_CATEGORIES.map((c) => c.id));
+// Older records can have a category that no longer exists; they count as Other.
+const NAMED_IDS = new Set(EXPENSE_CATEGORIES.map((c) => c.id).filter((id) => id !== "Other"));
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
 const money = (value, digits = 2) =>
@@ -54,7 +54,7 @@ export default function ExpensesView() {
 
   const totals = useMemo(() => {
     const byCategory = Object.fromEntries(
-      [...EXPENSE_CATEGORIES, OTHER].map((c) => [
+      EXPENSE_CATEGORIES.map((c) => [
         c.id,
         { amount: 0, count: 0, liters: 0 },
       ]),
@@ -78,7 +78,7 @@ export default function ExpensesView() {
       .filter((e) => {
         if (category === "all") return true;
         const id = normalizeExpenseCategory(e.category);
-        return category === "Other" ? !MAIN_IDS.has(id) : id === category;
+        return category === "Other" ? !NAMED_IDS.has(id) : id === category;
       })
       .filter(
         (e) =>
@@ -127,11 +127,19 @@ export default function ExpensesView() {
       unit: currency,
       sub: plural(totals.byCategory.Rent.count, "payment"),
     },
+    {
+      icon: Droplet,
+      tone: "#64748b",
+      label: "Other",
+      value: money(totals.byCategory.Other.amount),
+      unit: currency,
+      sub: "Water, salt and the rest",
+    },
   ];
 
   return (
     <div className="pg-page animate-fade">
-      <div className="stat-grid">
+      <div className="stat-grid stat-grid--five">
         {stats.map(({ label, ...stat }) => (
           <StatCard key={label} label={label} {...stat} />
         ))}
@@ -174,7 +182,6 @@ export default function ExpensesView() {
               {c.label}
             </option>
           ))}
-          <option value="Other">Other</option>
         </select>
         <button
           type="button"
@@ -197,7 +204,7 @@ export default function ExpensesView() {
               </strong>
               <span>
                 {expenses.length === 0
-                  ? "Record chemical purchases, salaries and rent to see your real profit."
+                  ? "Record chemical purchases, salaries, rent, water and salt to see your real profit."
                   : "Try another period, category or search."}
               </span>
             </div>
@@ -283,9 +290,7 @@ export default function ExpensesView() {
               </div>
             </header>
             <ul className="db-mix">
-              {[...EXPENSE_CATEGORIES, OTHER]
-                .filter((c) => c.id !== "Other" || totals.byCategory.Other.amount > 0)
-                .map((c) => {
+              {EXPENSE_CATEGORIES.map((c) => {
                   const { amount, count } = totals.byCategory[c.id];
                   const share = (amount / totals.total) * 100;
                   return (
