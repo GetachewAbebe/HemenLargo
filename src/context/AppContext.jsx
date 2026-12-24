@@ -86,6 +86,8 @@ export function AppProvider({ children }) {
   const [activeShopId, setActiveShopId] = useState(null);
   const [role, setRole] = useState(null); // 'owner' | 'cashier' | null (unknown)
   const [syncIssues, setSyncIssues] = useState([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   // Modal & Toast States
   const [activeReceipt, setActiveReceipt] = useState(null);
@@ -147,10 +149,15 @@ export function AppProvider({ children }) {
   const refreshSyncState = useCallback((shopId = latest.current.activeShopId) => {
     if (!shopId) return;
     const failed = getFailedCloudOperations(shopId);
+    const pending = getPendingCloudOperationCount(shopId);
     setSyncIssues(failed);
+    setPendingCount(pending);
     if (failed.length) setCloudStatus("error");
-    else if (getPendingCloudOperationCount(shopId)) setCloudStatus("pending");
-    else setCloudStatus(isOnline() ? "connected" : "local");
+    else if (pending) setCloudStatus("pending");
+    else if (isOnline()) {
+      setCloudStatus("connected");
+      setLastSyncedAt(Date.now());
+    } else setCloudStatus("local");
   }, []);
 
   const activateShop = useCallback((shopId) => {
@@ -201,8 +208,8 @@ export function AppProvider({ children }) {
           if (failed) {
             showToast(
               failed === 1
-                ? "1 change was rejected by the cloud. Open Settings → Sync problems to see why."
-                : `${failed} changes were rejected by the cloud. Open Settings → Sync problems to see why.`,
+                ? "1 change was rejected by the cloud. Open your profile → Cloud sync to see why."
+                : `${failed} changes were rejected by the cloud. Open your profile → Cloud sync to see why.`,
               "warning",
             );
           }
@@ -216,6 +223,12 @@ export function AppProvider({ children }) {
     },
     [refreshSyncState, showToast],
   );
+
+  // "Sync now" in Settings: send anything still waiting in the outbox.
+  const syncNow = useCallback(() => {
+    const shopId = latest.current.activeShopId;
+    return shopId ? flushPending(shopId) : Promise.resolve();
+  }, [flushPending]);
 
   // Every change is written to the device's outbox *before* any network call, then the
   // outbox is sent in order. A hung request, closed tab, or restart can never lose a
@@ -764,6 +777,9 @@ export function AppProvider({ children }) {
       lowStockCount,
       unpaidDebtsCount,
       cloudStatus,
+      pendingCount,
+      lastSyncedAt,
+      syncNow,
       activeShopId,
       activateShop,
       deactivateShop,
@@ -806,6 +822,9 @@ export function AppProvider({ children }) {
       lowStockCount,
       unpaidDebtsCount,
       cloudStatus,
+      pendingCount,
+      lastSyncedAt,
+      syncNow,
       activeShopId,
       activateShop,
       deactivateShop,

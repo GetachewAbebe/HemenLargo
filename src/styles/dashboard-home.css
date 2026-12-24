@@ -1055,3 +1055,50 @@ button.db-activity-row:hover {
 .db-drawer-hero strong.is-loss {
   color: #fecdd3;
 }
+
+/* Friendly empty state inside a card (no sales yet in the period). */
+.db-empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px 12px;
+  text-align: center;
+}
+
+.db-empty-state strong {
+  font-size: 0.95rem;
+}
+
+.db-empty-state > span:not(.db-empty-icon) {
+  max-width: 260px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.db-empty-state .ui-btn {
+  margin-top: 8px;
+}
+
+.db-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 6px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--primary-tint), color-mix(in srgb, var(--accent-cyan) 14%, var(--bg-surface)));
+  color: var(--primary);
+}
+
+.db-chart-empty span {
+  padding: 8px 16px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}

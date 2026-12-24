@@ -107,6 +107,7 @@ export default function DashboardView() {
 
   const series = useMemo(() => buildSalesSeries(sales, period, now, calendarSystem), [sales, period, now, calendarSystem]);
   const mix = useMemo(() => paymentMix(periodSales), [periodSales]);
+  const hasPayments = mix.some((m) => m.amount > 0);
 
   const today = useMemo(() => getPeriodRange("today", now, calendarSystem), [now, calendarSystem]);
   const todaySales = useMemo(() => filterByWindow(sales, today.start, today.end), [sales, today]);
@@ -269,43 +270,60 @@ export default function DashboardView() {
                   <p>How customers paid</p>
                 </div>
               </header>
-              {mix.length > 0 && (
-                <div className="db-mix-stack" aria-hidden="true">
-                  {mix.map((m) => (
-                    <span
-                      key={m.method}
-                      style={{ width: `${m.share}%`, background: methodStyle(m.method).color }}
-                      title={`${m.method} ${m.share.toFixed(0)}%`}
-                    />
-                  ))}
+              {!hasPayments ? (
+                <div className="db-empty-state">
+                  <span className="db-empty-icon" aria-hidden="true">
+                    <Banknote size={22} />
+                  </span>
+                  <strong>No payments {periodInfo.label.toLowerCase()}</strong>
+                  <span>Cash, Telebirr and CBE Birr totals show up here after the first sale.</span>
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--primary ui-btn--sm"
+                    onClick={() => setActiveTab("sales")}
+                  >
+                    Record a sale
+                  </button>
                 </div>
-              )}
-              <ul className="db-mix">
-                {mix.map((m) => {
-                  const { color, icon: MethodIcon } = methodStyle(m.method);
-                  return (
-                    <li key={m.method} style={{ "--mix-color": color }}>
-                      <span className="db-mix-icon" aria-hidden="true">
-                        <MethodIcon size={17} />
-                      </span>
-                      <div className="db-mix-main">
-                        <div className="db-mix-line">
-                          <span className="db-mix-name">{m.method}</span>
-                          <span className="db-mix-amount">
-                            {money(m.amount, 0)} <small>{currency}</small>
+              ) : (
+                <>
+                  <div className="db-mix-stack" aria-hidden="true">
+                    {mix.map((m) => (
+                      <span
+                        key={m.method}
+                        style={{ width: `${m.share}%`, background: methodStyle(m.method).color }}
+                        title={`${m.method} ${m.share.toFixed(0)}%`}
+                      />
+                    ))}
+                  </div>
+                  <ul className="db-mix">
+                    {mix.map((m) => {
+                      const { color, icon: MethodIcon } = methodStyle(m.method);
+                      return (
+                        <li key={m.method} style={{ "--mix-color": color }}>
+                          <span className="db-mix-icon" aria-hidden="true">
+                            <MethodIcon size={17} />
                           </span>
-                        </div>
-                        <div className="db-mix-bar" aria-hidden="true">
-                          <span style={{ width: `${m.share}%` }} />
-                        </div>
-                        <div className="db-mix-meta">
-                          {m.share.toFixed(0)}% · {m.count} {m.count === 1 ? "sale" : "sales"}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <div className="db-mix-main">
+                            <div className="db-mix-line">
+                              <span className="db-mix-name">{m.method}</span>
+                              <span className="db-mix-amount">
+                                {money(m.amount, 0)} <small>{currency}</small>
+                              </span>
+                            </div>
+                            <div className="db-mix-bar" aria-hidden="true">
+                              <span style={{ width: `${m.share}%` }} />
+                            </div>
+                            <div className="db-mix-meta">
+                              {m.share.toFixed(0)}% · {m.count} {m.count === 1 ? "sale" : "sales"}
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
             </section>
           </div>
 

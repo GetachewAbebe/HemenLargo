@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CalendarDays,
   Check,
+  Cloud,
   DatabaseBackup,
   LogOut,
   RotateCcw,
@@ -137,18 +138,24 @@ export default function ProfileModal({
 }) {
   const { role, isOwner, syncIssues = [] } = useApp();
   const [section, setSection] = useState(() => {
+    if (initialTab === "sync") return "sync";
     if (initialTab !== "settings") return "profile";
     return syncIssues.length ? "sync" : "shop";
   });
 
   const sections = [
     { id: "profile", label: "Profile", icon: UserRound },
+    {
+      id: "sync",
+      label: "Cloud sync",
+      icon: syncIssues.length ? AlertTriangle : Cloud,
+      count: syncIssues.length || null,
+    },
     { id: "shop", label: "Shop details", icon: Store },
     { id: "prices", label: "Prices", icon: Tag },
     { id: "calendar", label: "Calendar", icon: CalendarDays },
     { id: "backup", label: "Backup", icon: DatabaseBackup },
     { id: "sound", label: "Sound", icon: Volume2 },
-    ...(syncIssues.length ? [{ id: "sync", label: "Sync problems", icon: AlertTriangle, count: syncIssues.length }] : []),
     ...(isOwner ? [{ id: "reset", label: "Reset", icon: RotateCcw }] : []),
   ];
 
@@ -170,7 +177,7 @@ export default function ProfileModal({
             <button
               key={s.id}
               type="button"
-              className={`acct-nav-item${section === s.id ? " is-active" : ""}${s.id === "sync" ? " is-warn" : ""}`}
+              className={`acct-nav-item${section === s.id ? " is-active" : ""}${s.id === "sync" && s.count ? " is-warn" : ""}`}
               aria-current={section === s.id ? "page" : undefined}
               onClick={() => setSection(s.id)}
             >

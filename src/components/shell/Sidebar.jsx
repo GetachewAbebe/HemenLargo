@@ -1,20 +1,8 @@
-import React, { useEffect, useState } from "react";
-import {
-  Cloud,
-  CloudOff,
-  LayoutDashboard,
-  PackageOpen,
-  History,
-  ReceiptText,
-  RefreshCw,
-  Settings,
-  ShoppingCart,
-  TriangleAlert,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import React, { useEffect } from "react";
+import { History, LayoutDashboard, PackageOpen, ReceiptText, ShoppingCart } from "lucide-react";
 import { soundFX } from "../../utils/audio";
 import { useApp } from "../../context";
+import { useSyncStatus } from "../../hooks/useSyncStatus";
 
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, key: "1" },
@@ -33,34 +21,9 @@ const isTypingTarget = (target) =>
   target.tagName === "SELECT" ||
   target.isContentEditable;
 
-function useSyncStatus() {
-  const { cloudStatus, syncIssues } = useApp();
-  const issues = syncIssues?.length || 0;
-  switch (cloudStatus) {
-    case "connected":
-      return { tone: "ok", icon: Cloud, label: "All changes synced" };
-    case "pending":
-      return { tone: "busy", icon: RefreshCw, label: "Syncing changes…", spin: true };
-    case "connecting":
-      return { tone: "busy", icon: RefreshCw, label: "Connecting…", spin: true };
-    case "error":
-      return {
-        tone: "error",
-        icon: TriangleAlert,
-        label: issues ? `${issues} sync issue${issues === 1 ? "" : "s"}` : "Sync error",
-        actionable: issues > 0,
-      };
-    default:
-      return { tone: "offline", icon: CloudOff, label: "Offline · saved on device" };
-  }
-}
-
 export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, onNewSale }) {
-  const { activeTab, setActiveTab, config, lowStockCount, role } = useApp();
-  const [isMuted, setIsMuted] = useState(() => soundFX.isMuted());
+  const { activeTab, setActiveTab, config, lowStockCount } = useApp();
   const sync = useSyncStatus();
-
-  useEffect(() => soundFX.subscribe((muted) => setIsMuted(muted)), []);
 
   // Keyboard: 1–4 switch sections, S or Q starts a new sale.
   useEffect(() => {
@@ -100,8 +63,6 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
     soundFX.playPop();
     setActiveTab(id);
   };
-
-  const SyncIcon = sync.icon;
 
   return (
     <>
@@ -146,42 +107,21 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-account-row">
-            <button
-              type="button"
-              className={`sidebar-sync sidebar-sync--${sync.tone}`}
-              onClick={sync.actionable ? onOpenSettings : undefined}
-              disabled={!sync.actionable}
-              aria-live="polite"
-              title={sync.actionable ? "Review sync issues in Settings" : sync.label}
-            >
-              <SyncIcon size={15} strokeWidth={2.2} className={sync.spin ? "spin" : undefined} aria-hidden="true" />
-              <span>{sync.label}</span>
-            </button>
-            <button
-              type="button"
-              className="sidebar-utility sidebar-utility--icon"
-              onClick={() => {
-                const muted = soundFX.toggleMute();
-                setIsMuted(muted);
-                if (!muted) soundFX.playPop();
-              }}
-              title={isMuted ? "Sounds off (click to turn on)" : "Sounds on (click to mute)"}
-              aria-pressed={!isMuted}
-            >
-              {isMuted ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
-              <span className="sr-only">{isMuted ? "Turn sounds on" : "Mute sounds"}</span>
-            </button>
-          </div>
-
-          {/* One entry point: the account dialog holds the profile and every shop setting. */}
-          <button type="button" className="sidebar-user" onClick={onOpenProfile} title="Profile and settings">
-            <span className="sidebar-avatar" aria-hidden="true">{initials || "S"}</span>
-            <span className="sidebar-user-text">
-              <span className="sidebar-user-name">{displayName}</span>
-              <span className="sidebar-user-role">{role === "cashier" ? "Cashier" : "Owner"}</span>
+          {/* One entry point: the profile window holds cloud sync, sound and every shop setting. */}
+          <button
+            type="button"
+            className="sidebar-profile"
+            onClick={sync.actionable ? onOpenSettings : onOpenProfile}
+            title={`${displayName} · ${sync.label}`}
+          >
+            <span className="sidebar-avatar">
+              {initials || "S"}
+              <span className={`sidebar-avatar-dot is-${sync.tone}`} aria-hidden="true" />
             </span>
-            <Settings size={16} className="sidebar-user-chevron" aria-hidden="true" />
+            <span className="sidebar-profile-text">
+              <span className="sidebar-user-name">{displayName}</span>
+              <span className={`sidebar-profile-status is-${sync.tone}`}>{sync.label}</span>
+            </span>
           </button>
         </div>
       </aside>

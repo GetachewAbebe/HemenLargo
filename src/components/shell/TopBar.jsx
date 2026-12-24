@@ -60,7 +60,7 @@ export default function TopBar({ userName, onNewSale, onOpenAccount }) {
         <button
           type="button"
           className="topbar-account"
-          onClick={() => onOpenAccount?.(syncIssues.length ? "settings" : "profile")}
+          onClick={() => onOpenAccount?.(syncIssues.length ? "sync" : "profile")}
           aria-label={syncIssues.length ? "Account and settings, sync problems need attention" : "Account and settings"}
         >
           {initialsOf(userName)}

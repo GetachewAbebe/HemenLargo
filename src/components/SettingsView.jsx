@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Check, Download, RotateCcw, Trash2, Upload, Volume2, VolumeX } from "lucide-react";
+import { Check, Download, RefreshCw, RotateCcw, Trash2, Upload, Volume2, VolumeX } from "lucide-react";
 import { exportAllDataAsJSON } from "../utils/storage";
 import { soundFX } from "../utils/audio";
 import { formatEthiopianDate } from "../utils/ethiopianDate";
 import { useApp } from "../context";
+import { useSyncStatus } from "../hooks/useSyncStatus";
 import { formatShopDate, formatShopTime, localDateKey } from "../services/formatters";
 
 const OPERATION_LABELS = {
@@ -326,7 +327,19 @@ function SoundSection() {
 /* ---------- Sync issues ---------- */
 
 function SyncSection() {
-  const { syncIssues, retrySyncIssue, discardSyncIssue, currency } = useApp();
+  const { syncIssues, retrySyncIssue, discardSyncIssue, currency, pendingCount = 0, lastSyncedAt, syncNow } = useApp();
+  const sync = useSyncStatus();
+  const [syncing, setSyncing] = useState(false);
+  const SyncIcon = sync.icon;
+
+  const runSync = async () => {
+    setSyncing(true);
+    try {
+      await syncNow?.();
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(syncIssues, null, 2)], { type: "application/json" });
@@ -340,17 +353,36 @@ function SyncSection() {
 
   return (
     <div className="set-section">
-      <SectionHead title="Sync problems">
-        These changes are saved on this device, but the cloud rejected them, so other devices don't see them. Fix the cause
-        (for example, refill the tank) and retry, or discard to accept the cloud's version.
+      <SectionHead title="Cloud sync">
+        Every change is saved on this device first, then sent to the cloud so your other devices see it.
       </SectionHead>
-      {syncIssues.length === 0 ? (
-        <div className="set-preview is-ok">
-          <Check size={18} />
-          <strong>Everything is synced.</strong>
+
+      <div className={`sync-card is-${sync.tone}`}>
+        <span className="sync-card-icon" aria-hidden="true">
+          <SyncIcon size={22} className={sync.spin || syncing ? "spin" : undefined} />
+        </span>
+        <div className="sync-card-text">
+          <strong>{sync.label}</strong>
+          <span>
+            {pendingCount > 0
+              ? `${pendingCount} ${pendingCount === 1 ? "change" : "changes"} waiting to upload`
+              : lastSyncedAt
+                ? `Last synced ${formatShopDate(lastSyncedAt)} · ${formatShopTime(lastSyncedAt)}`
+                : "Nothing waiting to upload"}
+          </span>
         </div>
-      ) : (
+        <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={runSync} disabled={syncing}>
+          <RefreshCw size={14} className={syncing ? "spin" : undefined} /> Sync now
+        </button>
+      </div>
+
+      {syncIssues.length > 0 && (
         <>
+          <h4 className="set-subhead">Sync problems</h4>
+          <p className="set-subtext">
+            The cloud rejected these changes, so other devices don't see them. Fix the cause (for example, refill the
+            tank) and retry, or discard to accept the cloud's version.
+          </p>
           <ul className="set-issues">
             {syncIssues.map((issue) => (
               <li key={issue.id}>

@@ -50,10 +50,10 @@ function buildExpense(form, { amount, liters, rate, currency }, original) {
   const calcNote = hasCalc ? `${liters} L @ ${rate.toFixed(2)} ${currency}/L` : "";
   const notes = form.notes.trim();
   let date = original?.date || new Date().toISOString();
-  // Editing: a new day keeps the original time of day.
-  if (original && form.date && form.date !== localDateKey(original.date)) {
+  // A different day keeps the time of day: the original's when editing, now when recording.
+  if (form.date && form.date !== localDateKey(date)) {
     const [year, month, day] = form.date.split("-").map(Number);
-    const time = new Date(original.date);
+    const time = new Date(date);
     date = new Date(year, month - 1, day, time.getHours() || 12, time.getMinutes()).toISOString();
   }
   return {
@@ -74,7 +74,7 @@ function buildExpense(form, { amount, liters, rate, currency }, original) {
 // Pass `expense` to edit it; mount with a `key` per expense so the form starts fresh.
 export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, expense = null }) {
   const isEdit = Boolean(expense);
-  const [form, setForm] = useState(() => (expense ? formFromExpense(expense) : EMPTY));
+  const [form, setForm] = useState(() => (expense ? formFromExpense(expense) : { ...EMPTY, date: localDateKey() }));
   const isChemical = form.category === "Chemical";
   const liters = toNumber(form.litersBought);
   const rate = toNumber(form.pricePerLiter);
@@ -97,7 +97,7 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
   };
 
   const close = () => {
-    setForm(EMPTY);
+    setForm({ ...EMPTY, date: localDateKey() });
     onClose();
   };
 
@@ -240,23 +240,23 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
               </button>
             ))}
           </div>
-          {form.paymentMethod === "Cash" && <span className="input-hint">Cash expenses come out of today's cash drawer.</span>}
+          {form.paymentMethod === "Cash" && (
+            <span className="input-hint">Cash expenses come out of that day's cash drawer.</span>
+          )}
         </div>
 
-        {isEdit && (
-          <div className="form-group">
-            <label className="form-label" htmlFor="expense-date">
-              Date
-            </label>
-            <EthDatePicker
-              id="expense-date"
-              label="Expense date"
-              max={localDateKey()}
-              value={form.date}
-              onChange={(key) => set({ date: key })}
-            />
-          </div>
-        )}
+        <div className="form-group">
+          <label className="form-label" htmlFor="expense-date">
+            Date
+          </label>
+          <EthDatePicker
+            id="expense-date"
+            label="Expense date"
+            max={localDateKey()}
+            value={form.date}
+            onChange={(key) => set({ date: key })}
+          />
+        </div>
 
         <div className="form-group">
           <label className="form-label" htmlFor="expense-notes">

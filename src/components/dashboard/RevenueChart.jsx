@@ -111,7 +111,11 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
         })}
       </svg>
 
-      {!hasData && <div className="db-chart-empty">{emptyText}</div>}
+      {!hasData && (
+        <div className="db-chart-empty">
+          <span>{emptyText}</span>
+        </div>
+      )}
 
       {active && (
         <div

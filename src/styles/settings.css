@@ -514,3 +514,62 @@
     align-items: stretch;
   }
 }
+
+/* ---------- Cloud sync ---------- */
+
+.sync-card {
+  --sync-color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--sync-color) 25%, var(--border-light));
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(260px 120px at 0% 0%, color-mix(in srgb, var(--sync-color) 14%, transparent), transparent 70%),
+    var(--bg-surface);
+}
+
+.sync-card.is-ok { --sync-color: #059669; }
+.sync-card.is-busy { --sync-color: #d97706; }
+.sync-card.is-error { --sync-color: #e11d48; }
+
+.sync-card-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--sync-color);
+  color: #fff;
+  box-shadow: 0 8px 18px -8px var(--sync-color);
+}
+
+.sync-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sync-card-text strong {
+  font-size: 0.98rem;
+}
+
+.sync-card-text span {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.set-subhead {
+  margin: 8px 0 0;
+  font-size: 0.92rem;
+}
+
+.set-subtext {
+  margin: -6px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}

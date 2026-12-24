@@ -84,7 +84,7 @@ function AppContent() {
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
-  const [profileModalTab, setProfileModalTab] = useState(null); // null | "profile" | "settings"
+  const [profileModalTab, setProfileModalTab] = useState(null); // null | "profile" | "settings" | "sync"
   const startNewSale = useCallback(() => setActiveTab("sales"), [setActiveTab]);
   // The register stays mounted once opened, so an order in progress survives a look at other pages.
   const isSalesTab = activeTab === "sales" || activeTab === "pos" || activeTab === "history";
@@ -223,7 +223,7 @@ function AppContent() {
       <Sidebar
         currentUser={currentUser}
         onOpenProfile={() => setProfileModalTab("profile")}
-        onOpenSettings={() => setProfileModalTab("settings")}
+        onOpenSettings={() => setProfileModalTab("sync")}
         onNewSale={startNewSale}
       />
 
