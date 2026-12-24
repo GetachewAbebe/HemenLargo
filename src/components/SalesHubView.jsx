@@ -1,14 +1,12 @@
 import React, { useState } from "react";
-import { History, ShoppingCart } from "lucide-react";
-import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
 import POSView from "./POSView";
 import SalesView from "./SalesView";
 import EditSaleModal from "./sales/EditSaleModal";
 
+// view: "register" (Sales), "records" (Sales history) or null (another page is open).
 export default function SalesHubView({
-  initialSubView = "register",
-  newSaleRequest = 0,
+  view = "register",
   sales: propSales,
   config: propConfig,
   currency: propCurrency,
@@ -25,58 +23,20 @@ export default function SalesHubView({
   const canVoid = context.isOwner;
 
   const [editingSale, setEditingSale] = useState(null);
-  const [subView, setSubView] = useState(initialSubView === "records" ? "records" : "register");
-
-  // A "New sale" click elsewhere in the app brings the register forward.
-  const [seenSaleRequest, setSeenSaleRequest] = useState(newSaleRequest);
-  if (newSaleRequest !== seenSaleRequest) {
-    setSeenSaleRequest(newSaleRequest);
-    setSubView("register");
-  }
-
-  const switchTo = (view) => {
-    if (view === subView) return;
-    soundFX.playPop();
-    setSubView(view);
-  };
 
   return (
-    <div className="sh-wrapper animate-fade">
-      <div className="sh-switcher no-print" role="tablist" aria-label="Sales views">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subView === "register"}
-          className={subView === "register" ? "is-selected" : ""}
-          onClick={() => switchTo("register")}
-        >
-          <ShoppingCart size={16} aria-hidden="true" />
-          New sale
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subView === "records"}
-          className={subView === "records" ? "is-selected" : ""}
-          onClick={() => switchTo("records")}
-        >
-          <History size={16} aria-hidden="true" />
-          History
-          {sales.length > 0 && <span className="sh-switcher-count">{sales.length}</span>}
-        </button>
-      </div>
-
+    <div className="sh-wrapper animate-fade" hidden={!view}>
       {/* Both views stay mounted so an order in progress survives a look at the history. */}
-      <div hidden={subView !== "register"}>
+      <div hidden={view !== "register"}>
         <POSView
           products={products}
           sales={sales}
           currency={currency}
           onCompleteSale={context.handleCompleteSale}
-          isActive={subView === "register"}
+          isActive={view === "register"}
         />
       </div>
-      <div hidden={subView !== "records"}>
+      <div hidden={view !== "records"}>
         <SalesView
           sales={sales}
           calendarSystem={config.calendarSystem}

@@ -3,6 +3,8 @@ import { Pencil, Plus, TriangleAlert, X } from "lucide-react";
 import Modal from "../common/Modal";
 import { applySaleEditToStock, buildSaleLine, calculateCartTotals } from "../../services/saleService";
 import { formatSignedAmount, localDateKey } from "../../services/formatters";
+import EthDatePicker from "../common/EthDatePicker";
+import { amharicName } from "../../utils/productName";
 
 const WALK_IN = "Walk-in Customer";
 const PAYMENT_METHODS = ["Cash", "Telebirr", "CBE Birr"];
@@ -94,9 +96,9 @@ export default function EditSaleModal({ sale, products, currency = "ETB", onSave
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
 
   const productOptions = (line) => {
-    const options = products.map((p) => ({ id: p.id, name: p.name }));
+    const options = products.map((p) => ({ id: p.id, name: amharicName(p) }));
     if (!options.some((o) => o.id === line.productId) && line.original) {
-      options.unshift({ id: line.productId, name: `${line.original.name} (removed)` });
+      options.unshift({ id: line.productId, name: `${amharicName(line.original)} (removed)` });
     }
     return options;
   };
@@ -232,14 +234,12 @@ export default function EditSaleModal({ sale, products, currency = "ETB", onSave
             <label className="form-label" htmlFor="es-date">
               Date
             </label>
-            <input
+            <EthDatePicker
               id="es-date"
-              type="date"
-              required
+              label="Sale date"
               max={localDateKey()}
-              className="form-input"
               value={form.date}
-              onChange={(e) => set({ date: e.target.value })}
+              onChange={(key) => set({ date: key })}
             />
           </div>
           <div className="form-group">

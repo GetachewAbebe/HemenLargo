@@ -4,16 +4,21 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  Banknote,
   BarChart3,
   ChevronDown,
+  CreditCard,
   Droplets,
   FlaskConical,
   HandCoins,
+  Landmark,
   LayoutDashboard,
   ReceiptText,
+  Smartphone,
   TrendingUp,
   Wallet,
 } from "lucide-react";
+import { amharicName } from "../utils/productName";
 import { useApp } from "../context";
 import { useNow } from "../hooks/useNow";
 import { formatShopDate, formatShopTime, formatSignedAmount } from "../services/formatters";
@@ -37,6 +42,15 @@ const TANK_CAPACITY_LITERS = 600;
 
 const money = (value, digits = 2) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+// Each payment method keeps its own color and icon across the dashboard.
+const METHOD_STYLE = {
+  Cash: { color: "#059669", icon: Banknote },
+  Telebirr: { color: "#2563eb", icon: Smartphone },
+  "CBE Birr": { color: "#7c3aed", icon: Landmark },
+  Credit: { color: "#d97706", icon: CreditCard },
+};
+const methodStyle = (method) => METHOD_STYLE[method] || { color: "#64748b", icon: Wallet };
+
 const liters = (value) => (Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 function Delta({ current, previous, compare, invert = false }) {
@@ -55,9 +69,9 @@ function Delta({ current, previous, compare, invert = false }) {
   );
 }
 
-function KpiCard({ icon: Icon, tone, label, value, unit, sub, delta }) {
+function KpiCard({ icon: Icon, tone, label, value, unit, sub, delta, hero = false }) {
   return (
-    <div className="ui-card db-kpi" style={{ "--kpi-color": tone }}>
+    <div className={`ui-card db-kpi${hero ? " db-kpi--hero" : ""}`} style={{ "--kpi-color": tone }}>
       <div className="db-kpi-top">
         <span className="db-kpi-icon">
           <Icon size={18} />
@@ -204,6 +218,7 @@ export default function DashboardView() {
 
       <div className="db-kpis">
         <KpiCard
+          hero
           icon={Wallet}
           tone="var(--primary)"
           label="Revenue"
@@ -271,23 +286,42 @@ export default function DashboardView() {
                   <p>How customers paid</p>
                 </div>
               </header>
+              {mix.length > 0 && (
+                <div className="db-mix-stack" aria-hidden="true">
+                  {mix.map((m) => (
+                    <span
+                      key={m.method}
+                      style={{ width: `${m.share}%`, background: methodStyle(m.method).color }}
+                      title={`${m.method} ${m.share.toFixed(0)}%`}
+                    />
+                  ))}
+                </div>
+              )}
               <ul className="db-mix">
-                {mix.map((m) => (
-                  <li key={m.method}>
-                    <div className="db-mix-line">
-                      <span className="db-mix-name">{m.method}</span>
-                      <span className="db-mix-amount">
-                        {money(m.amount, 0)} <small>{currency}</small>
+                {mix.map((m) => {
+                  const { color, icon: MethodIcon } = methodStyle(m.method);
+                  return (
+                    <li key={m.method} style={{ "--mix-color": color }}>
+                      <span className="db-mix-icon" aria-hidden="true">
+                        <MethodIcon size={17} />
                       </span>
-                    </div>
-                    <div className="db-mix-bar" aria-hidden="true">
-                      <span style={{ width: `${m.share}%` }} />
-                    </div>
-                    <div className="db-mix-meta">
-                      {m.share.toFixed(0)}% · {m.count} {m.count === 1 ? "sale" : "sales"}
-                    </div>
-                  </li>
-                ))}
+                      <div className="db-mix-main">
+                        <div className="db-mix-line">
+                          <span className="db-mix-name">{m.method}</span>
+                          <span className="db-mix-amount">
+                            {money(m.amount, 0)} <small>{currency}</small>
+                          </span>
+                        </div>
+                        <div className="db-mix-bar" aria-hidden="true">
+                          <span style={{ width: `${m.share}%` }} />
+                        </div>
+                        <div className="db-mix-meta">
+                          {m.share.toFixed(0)}% · {m.count} {m.count === 1 ? "sale" : "sales"}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           </div>
@@ -308,24 +342,33 @@ export default function DashboardView() {
               ) : (
                 <ul className="db-tanks">
                   {tanks.map((t) => (
-                    <li key={t.id} className={t.isLow ? "is-low" : ""} style={{ "--tank-color": t.color || "#0d9488" }}>
-                      <span className="db-tank-dot" aria-hidden="true" />
-                      <div className="db-tank-main">
-                        <div className="db-tank-line">
-                          <span className="db-tank-name">{t.name}</span>
-                          <span className="db-tank-stock">
-                            {liters(t.stock)} L
-                            {t.isLow && (
-                              <span className="ui-badge ui-badge--amber">
-                                <AlertTriangle size={11} /> Low
-                              </span>
-                            )}
+                    <li
+                      key={t.id}
+                      className={`db-tank${t.isLow ? " is-low" : ""}`}
+                      style={{ "--tank-color": t.color || "#0d9488", "--tank-level": `${Math.max(t.level, 3)}%` }}
+                    >
+                      <div
+                        className="db-tank-vessel"
+                        role="img"
+                        aria-label={`${t.name}: ${liters(t.stock)} liters, ${t.level.toFixed(0)}% full`}
+                      >
+                        <span className="db-tank-liquid" />
+                        <span className="db-tank-pct">{t.level.toFixed(0)}%</span>
+                      </div>
+                      <div className="db-tank-info">
+                        <span className="db-tank-name" title={t.name}>
+                          {amharicName(t)}
+                        </span>
+                        <span className="db-tank-stock">
+                          {liters(t.stock)} <small>L</small>
+                        </span>
+                        {t.isLow ? (
+                          <span className="ui-badge ui-badge--amber">
+                            <AlertTriangle size={11} /> Low
                           </span>
-                        </div>
-                        <div className="db-tank-bar" aria-hidden="true">
-                          <span style={{ width: `${t.level}%` }} />
-                        </div>
-                        <div className="db-tank-meta">{t.sold > 0 ? `${liters(t.sold)} L sold` : "No sales"}</div>
+                        ) : (
+                          <span className="db-tank-meta">{t.sold > 0 ? `${liters(t.sold)} L sold` : "No sales"}</span>
+                        )}
                       </div>
                     </li>
                   ))}
@@ -339,8 +382,8 @@ export default function DashboardView() {
                   <h3>Recent activity</h3>
                   <p>Latest sales and expenses</p>
                 </div>
-                <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setActiveTab("sales")}>
-                  Sales <ArrowRight size={14} />
+                <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setActiveTab("history")}>
+                  History <ArrowRight size={14} />
                 </button>
               </header>
               {activity.length === 0 ? (

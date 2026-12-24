@@ -10,6 +10,10 @@
   gap: 18px;
 }
 
+.sh-wrapper[hidden] {
+  display: none;
+}
+
 .sh-switcher {
   display: inline-flex;
   align-self: flex-start;
@@ -46,25 +50,6 @@
   color: #fff;
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
 }
-
-.sh-switcher-count {
-  min-width: 22px;
-  height: 18px;
-  padding: 0 6px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-full);
-  background: var(--bg-hover);
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.sh-switcher button.is-selected .sh-switcher-count {
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
-}
-
 /* ---------- Register layout ---------- */
 
 /* ---------- Sale registration form ---------- */
@@ -1020,70 +1005,6 @@
   }
 }
 
-.rg-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.rg-date {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px 0 10px;
-  height: 34px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  color: var(--text-muted);
-}
-
-.rg-date input {
-  height: 30px;
-  padding: 0 2px;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-main);
-}
-
-.rg-date input:focus {
-  outline: none;
-  box-shadow: none;
-}
-
-.rg-date:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-glow);
-}
-
-.rg-date-tag,
-.rg-date-reset {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-.rg-date-tag {
-  background: var(--primary-tint);
-  color: var(--primary-strong);
-}
-
-.rg-date-reset {
-  border: none;
-  background: var(--amber-tint);
-  color: #b45309;
-}
-
-.rg-date.is-past {
-  border-color: #fcd34d;
-  background: #fffbeb;
-}
-
 .rg-cash > .rg-chips {
   margin: 0;
 }
@@ -1155,15 +1076,6 @@
   }
 }
 
-/* Line the right column's first heading up with the Product row (which holds the date). */
-@media (min-width: 1101px) {
-  .rg-col + .rg-col > .rg-section:first-child > .rg-section-title {
-    display: flex;
-    align-items: center;
-    min-height: 34px;
-  }
-}
-
 /* Phones: the product name gets its own line above the quantity and line total. */
 @media (max-width: 720px) {
   .rg-order-item {
@@ -1180,4 +1092,152 @@
   .rg-order-remove { grid-area: remove; }
   .rg-stepper { grid-area: stepper; justify-self: start; }
   .rg-order-item-total { grid-area: total; align-self: center; }
+}
+
+/* ---------- Visual theme: header band, tinted product cards, bold checkout ---------- */
+
+.rg-form {
+  border: none;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 12px 32px -12px rgba(13, 148, 136, 0.25);
+}
+
+.rg-order-head {
+  position: relative;
+  padding: 18px 22px;
+  border-bottom: none;
+  background:
+    radial-gradient(circle at 92% -40%, rgba(255, 255, 255, 0.22), transparent 55%),
+    linear-gradient(120deg, #0f766e 0%, #0d9488 55%, #14b8a6 100%);
+  color: #fff;
+}
+
+.rg-order-head h3 {
+  font-size: 1.2rem;
+  color: #fff;
+}
+
+.rg-order-head p {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.rg-order-head .ui-btn--ghost {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.rg-order-head .ui-btn--ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.rg-form-body {
+  padding: 18px 22px 20px;
+}
+
+.rg-picks {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+
+.rg-pick {
+  position: relative;
+  min-height: 64px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border-color: color-mix(in srgb, var(--tile-color) 22%, var(--border-light));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tile-color) 9%, var(--bg-surface)),
+    var(--bg-surface) 70%
+  );
+}
+
+.rg-pick:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--tile-color) 60%, transparent);
+}
+
+.rg-pick.is-selected {
+  border-color: var(--tile-color);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tile-color) 18%, var(--bg-surface)),
+    color-mix(in srgb, var(--tile-color) 6%, var(--bg-surface))
+  );
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile-color) 20%, transparent);
+}
+
+.rg-pick.is-selected .rg-pick-dot {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tile-color) 25%, transparent);
+}
+
+.rg-pick-main strong {
+  font-size: 1rem;
+}
+
+.rg-pick-price {
+  color: color-mix(in srgb, var(--tile-color) 70%, var(--text-main));
+}
+
+.rg-picks > .eth-date--card {
+  min-height: 64px;
+  width: 100%;
+}
+
+.rg-checkout {
+  padding: 16px 22px;
+  border-top: none;
+  background: linear-gradient(120deg, #0f766e 0%, #0d9488 60%, #14b8a6 100%);
+}
+
+.rg-checkout-total,
+.rg-checkout-meta {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.rg-checkout-total strong {
+  font-size: 1.8rem;
+  color: #fff;
+}
+
+.rg-checkout-total small {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.rg-checkout-meta .is-profit {
+  color: #a7f3d0;
+}
+
+.rg-checkout-meta .is-loss {
+  color: #fecdd3;
+}
+
+.rg-checkout-meta .is-past {
+  color: #fde68a;
+}
+
+.rg-checkout .rg-complete {
+  background: #fff;
+  color: #0f766e;
+  font-weight: 700;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.35);
+}
+
+.rg-checkout .rg-complete:hover:not(:disabled) {
+  background: #f0fdfa;
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.4);
+}
+
+.rg-checkout .rg-complete:disabled {
+  background: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.rg-checkout .rg-complete-kbd {
+  background: rgba(13, 148, 136, 0.12);
+}
+
+.rg-checkout .rg-complete:disabled .rg-complete-kbd {
+  background: rgba(255, 255, 255, 0.18);
 }

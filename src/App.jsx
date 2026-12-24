@@ -85,12 +85,11 @@ function AppContent() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const [profileModalTab, setProfileModalTab] = useState(null); // null | "profile" | "settings"
-  // Each "New sale" request bumps this so the Sales screen shows its register.
-  const [newSaleRequest, setNewSaleRequest] = useState(0);
-  const startNewSale = useCallback(() => {
-    setActiveTab("sales");
-    setNewSaleRequest((count) => count + 1);
-  }, [setActiveTab]);
+  const startNewSale = useCallback(() => setActiveTab("sales"), [setActiveTab]);
+  // The register stays mounted once opened, so an order in progress survives a look at other pages.
+  const isSalesTab = activeTab === "sales" || activeTab === "pos" || activeTab === "history";
+  const [salesMounted, setSalesMounted] = useState(isSalesTab);
+  if (isSalesTab && !salesMounted) setSalesMounted(true);
   const [passwordRecovery, setPasswordRecovery] = useState(isPasswordRecoveryPending);
   const activationTasks = useRef(new Map());
 
@@ -237,9 +236,9 @@ function AppContent() {
         <main className="app-main-viewport">
           <Suspense fallback={<ViewLoader />}>
             {activeTab === "dashboard" && <DashboardView />}
-            {(activeTab === "sales" || activeTab === "pos") && (
+            {salesMounted && (
               <SalesHubView
-                newSaleRequest={newSaleRequest}
+                view={activeTab === "history" ? "records" : isSalesTab ? "register" : null}
                 sales={sales}
                 config={config}
                 currency={config.currency}

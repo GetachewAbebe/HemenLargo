@@ -1,0 +1,220 @@
+/* ===================================================
+   ETHIOPIAN DATE PICKER
+   =================================================== */
+
+.eth-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  text-align: left;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+}
+
+.eth-date:hover {
+  border-color: var(--primary);
+}
+
+.eth-date:focus-visible,
+.eth-date[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-glow);
+}
+
+.eth-date-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.eth-date-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.eth-date-text strong {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.eth-date-text small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+/* Form field */
+.eth-date--field {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+}
+
+.eth-date--field .eth-date-text {
+  flex: 1;
+}
+
+/* Large tile on the sales page */
+.eth-date--card {
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  border-style: dashed;
+  border-width: 1.5px;
+}
+
+.eth-date--card .eth-date-icon {
+  place-items: center;
+  justify-content: center;
+  align-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--primary-tint);
+}
+
+.eth-date--card.is-other {
+  border-color: #f59e0b;
+  border-style: solid;
+  background: #fffbeb;
+}
+
+.eth-date--card.is-other .eth-date-icon {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.eth-date--card.is-other small {
+  color: #b45309;
+}
+
+/* Popover */
+.eth-pop {
+  position: fixed;
+  z-index: 3000;
+  padding: 12px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  animation: ethPopIn 0.14s ease-out;
+}
+
+@keyframes ethPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.eth-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.eth-pop-head strong {
+  font-size: 0.95rem;
+}
+
+.eth-pop-nav {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.eth-pop-nav:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.eth-pop-nav:disabled {
+  opacity: 0.3;
+}
+
+.eth-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.eth-pop-weekday {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+.eth-pop-day {
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+
+.eth-pop-day:hover:not(:disabled) {
+  background: var(--primary-tint);
+  color: var(--primary-strong);
+}
+
+.eth-pop-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+  font-weight: 700;
+}
+
+.eth-pop-day.is-selected {
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.eth-pop-day:disabled {
+  color: var(--text-subtle);
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.eth-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.eth-pop-today {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--primary-tint);
+  color: var(--primary-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+}

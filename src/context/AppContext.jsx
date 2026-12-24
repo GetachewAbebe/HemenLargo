@@ -651,11 +651,21 @@ export function AppProvider({ children }) {
 
   const currency = config?.currency || "ETB";
 
+  // Every date in the app is shown in the Ethiopian calendar.
+  const shopConfig = useMemo(
+    () => ({
+      ...config,
+      calendarSystem: "ethiopian",
+      calendarStyle: !config?.calendarStyle || config.calendarStyle === "dual" ? "amharic" : config.calendarStyle,
+    }),
+    [config]
+  );
+
   const contextValue = useMemo(() => ({
     // State
     activeTab,
     setActiveTab,
-    config,
+    config: shopConfig,
     products,
     sales,
     expenses,
@@ -696,7 +706,7 @@ export function AppProvider({ children }) {
     handleClearTransactionsOnly,
     handleImportData,
   }), [
-    activeTab, config, products, sales, expenses, debts, activeReceipt, toast, showToast,
+    activeTab, shopConfig, products, sales, expenses, debts, activeReceipt, toast, showToast,
     currency, lowStockCount, unpaidDebtsCount, cloudStatus, activeShopId, activateShop,
     deactivateShop, role, isOwner, syncIssues, retrySyncIssue, discardSyncIssue,
     handleCompleteSale, handleVoidSale, handleUpdateSale, handleRestockLiters, handleAddProduct,

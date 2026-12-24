@@ -4,6 +4,7 @@ import {
   CloudOff,
   LayoutDashboard,
   PackageOpen,
+  History,
   ReceiptText,
   RefreshCw,
   Settings,
@@ -18,8 +19,9 @@ import { useApp } from "../../context";
 const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, key: "1" },
   { id: "sales", label: "Sales", icon: ShoppingCart, key: "2" },
-  { id: "inventory", label: "Inventory", icon: PackageOpen, key: "3" },
-  { id: "expenses", label: "Expenses", icon: ReceiptText, key: "4" },
+  { id: "history", label: "Sales history", shortLabel: "History", icon: History, key: "3" },
+  { id: "inventory", label: "Inventory", icon: PackageOpen, key: "4" },
+  { id: "expenses", label: "Expenses", icon: ReceiptText, key: "5" },
 ];
 
 const isTabActive = (itemId, activeTab) =>

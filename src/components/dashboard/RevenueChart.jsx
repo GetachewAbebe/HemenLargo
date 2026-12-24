@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 
 const HEIGHT = 240;
 const PAD = { top: 12, right: 8, bottom: 28, left: 48 };
@@ -40,6 +40,7 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
   const wrapRef = useRef(null);
   const width = useWidth(wrapRef);
   const [hover, setHover] = useState(null);
+  const gradientId = `db-bar-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   const max = niceMax(Math.max(0, ...data.map((d) => d.revenue)));
   const plotW = Math.max(10, width - PAD.left - PAD.right);
@@ -55,6 +56,12 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
   return (
     <div className="db-chart" ref={wrapRef} onMouseLeave={() => setHover(null)}>
       <svg width={width} height={HEIGHT} role="img" aria-label="Revenue over time">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#14b8a6" />
+            <stop offset="100%" stopColor="#0f766e" />
+          </linearGradient>
+        </defs>
         {ticks.map((tick) => (
           <g key={tick}>
             <line
@@ -81,6 +88,7 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
             <g key={d.key}>
               {h > 0 && (
                 <path
+                  fill={`url(#${gradientId})`}
                   className={`db-chart-bar${hover === i ? " is-active" : ""}${hover !== null && hover !== i ? " is-dim" : ""}`}
                   d={`M${x0},${base} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + barW - r} Q${x0 + barW},${top} ${x0 + barW},${top + r} V${base} Z`}
                 />

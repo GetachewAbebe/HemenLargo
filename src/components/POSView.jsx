@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Plus, Trash2, TriangleAlert, UserRound } from "lucide-react";
+import { Plus, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
 import OrderItems from "./pos/OrderItems";
@@ -11,6 +11,9 @@ import { formatSignedAmount, localDateKey } from "../services/formatters";
 import { buildSaleLine, calculateCartTotals } from "../services/saleService";
 import { OWN_BOTTLE_DISCOUNT } from "../constants/containers";
 import { useNow } from "../hooks/useNow";
+import EthDatePicker from "./common/EthDatePicker";
+import { amharicName } from "../utils/productName";
+import { formatEthiopianDate } from "../utils/ethiopianDate";
 
 const WALK_IN = "Walk-in Customer";
 
@@ -270,27 +273,7 @@ export default function POSView(props) {
 
           <div className="rg-col">
             <section className="rg-section">
-              <div className="rg-section-head">
-                <h4 className="rg-section-title">Product</h4>
-                <label className={`rg-date${isBackDated ? " is-past" : ""}`}>
-                  <CalendarDays size={15} aria-hidden="true" />
-                  <span className="sr-only">Sale date</span>
-                  <input
-                    type="date"
-                    max={todayKey}
-                    value={dayValue}
-                    onChange={(e) => setSaleDay(e.target.value || null)}
-                    aria-label="Sale date"
-                  />
-                  {isBackDated ? (
-                    <button type="button" className="rg-date-reset" onClick={() => setSaleDay(null)}>
-                      Today
-                    </button>
-                  ) : (
-                    <span className="rg-date-tag">Today</span>
-                  )}
-                </label>
-              </div>
+              <h4 className="rg-section-title">Product &amp; date</h4>
               <div className="rg-picks" role="radiogroup" aria-label="Product">
                 {products.map((product) => {
                   const available = availableOf(product);
@@ -309,7 +292,7 @@ export default function POSView(props) {
                     >
                       <span className="rg-pick-dot" aria-hidden="true" />
                       <span className="rg-pick-main">
-                        <strong>{product.name}</strong>
+                        <strong title={product.name}>{amharicName(product)}</strong>
                         <span className={isLow ? "is-low" : undefined}>
                           {available <= 0 ? "Tank empty" : `${available.toFixed(1)} L left`}
                         </span>
@@ -321,6 +304,13 @@ export default function POSView(props) {
                     </button>
                   );
                 })}
+                <EthDatePicker
+                  variant="card"
+                  label="Sale date"
+                  value={dayValue}
+                  max={todayKey}
+                  onChange={(key) => setSaleDay(key === todayKey ? null : key)}
+                />
               </div>
 
               <form
@@ -444,7 +434,9 @@ export default function POSView(props) {
                 {isLoss ? "Loss " : "Profit "}
                 {formatSignedAmount(estimatedProfit)}
               </span>
-              {isBackDated && <span className="is-past"> · dated {dayValue}</span>}
+              {isBackDated && (
+                <span className="is-past"> · dated {formatEthiopianDate(saleDateFor(dayValue), "amharic")}</span>
+              )}
             </span>
           </div>
           <button

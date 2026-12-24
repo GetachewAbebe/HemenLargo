@@ -1,5 +1,6 @@
 import React from "react";
 import { Minus, Plus, X } from "lucide-react";
+import { amharicName } from "../../utils/productName";
 
 export default function OrderItems({ cart, currency, onChangeLiters, onRemove }) {
   if (cart.length === 0) {
@@ -12,7 +13,7 @@ export default function OrderItems({ cart, currency, onChangeLiters, onRemove })
         <li key={item.productId} className="rg-order-item animate-fade" style={{ "--tile-color": item.color || "#0d9488" }}>
           <span className="rg-order-dot" aria-hidden="true" />
           <span className="rg-order-name">
-            <strong>{item.name}</strong>
+            <strong title={item.name}>{amharicName(item)}</strong>
             <small>
               {item.pricePerLiter} {currency}/L
             </small>

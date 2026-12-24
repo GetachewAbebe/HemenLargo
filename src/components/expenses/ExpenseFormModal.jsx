@@ -4,6 +4,7 @@ import Modal from "../common/Modal";
 import { createRecordId } from "../../utils/ids";
 import { EXPENSE_CATEGORIES, normalizeExpenseCategory } from "./expenseCategories";
 import { localDateKey } from "../../services/formatters";
+import EthDatePicker from "../common/EthDatePicker";
 
 const PAID_VIA = ["Cash", "Telebirr", "CBE Birr"];
 const QUICK_LITERS = [10, 20, 50, 100, 200];
@@ -247,14 +248,12 @@ export default function ExpenseFormModal({ isOpen, onClose, onSave, currency, ex
             <label className="form-label" htmlFor="expense-date">
               Date
             </label>
-            <input
+            <EthDatePicker
               id="expense-date"
-              type="date"
-              required
+              label="Expense date"
               max={localDateKey()}
-              className="form-input"
               value={form.date}
-              onChange={(e) => set({ date: e.target.value })}
+              onChange={(key) => set({ date: key })}
             />
           </div>
         )}

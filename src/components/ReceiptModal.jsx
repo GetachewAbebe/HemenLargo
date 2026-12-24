@@ -8,12 +8,9 @@ import PaymentQRCode from "./common/PaymentQRCode";
 const money = (value) =>
   (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// Receipt dates follow the shop's calendar and the "receipt date style" setting.
+// Receipt dates are Ethiopian, written in the "receipt date style" setting.
 function receiptDate(value, config) {
   if (!value) return "";
-  if (config.calendarSystem === "gregorian") {
-    return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  }
   return formatEthiopianDate(value, config.calendarStyle || "amharic");
 }
 

@@ -8,6 +8,7 @@ const PAGES = {
   dashboard: { title: "Dashboard", subtitle: "How the shop is doing today" },
   sales: { title: "Sales", subtitle: "Ring up refills and review receipts" },
   pos: { title: "Sales", subtitle: "Ring up refills and review receipts" },
+  history: { title: "Sales history", subtitle: "Every receipt, searchable and editable" },
   inventory: { title: "Inventory", subtitle: "Tank levels, prices and restocks" },
   expenses: { title: "Expenses", subtitle: "What the shop spends" },
 };
@@ -23,20 +24,16 @@ const initialsOf = (name) =>
     .join("") || "?";
 
 export default function TopBar({ userName, onNewSale, onOpenAccount }) {
-  const { activeTab, config, syncIssues = [] } = useApp();
+  const { activeTab, syncIssues = [] } = useApp();
   const now = useNow(15_000);
   const page = PAGES[activeTab] || PAGES.dashboard;
   const firstName = (userName || "").trim().split(" ")[0];
   const subtitle =
     activeTab === "dashboard" && firstName ? `${greeting(now.getHours())}, ${firstName}` : page.subtitle;
 
-  const isEthiopian = config.calendarSystem !== "gregorian";
-  const gregorian = now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" });
-  const primaryDate = isEthiopian ? formatEthiopianDate(now, "latin") : gregorian;
+  const primaryDate = formatEthiopianDate(now, "latin");
+  const amharicDate = formatEthiopianDate(now, "amharic");
   const time = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  const secondary = isEthiopian
-    ? `${now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · ${time}`
-    : time;
 
   return (
     <header className="app-topbar no-print">
@@ -46,11 +43,11 @@ export default function TopBar({ userName, onNewSale, onOpenAccount }) {
       </div>
 
       <div className="topbar-right">
-        <div className="topbar-date" title={isEthiopian ? `${gregorian}, ${time}` : undefined}>
+        <div className="topbar-date" title={amharicDate}>
           <CalendarDays size={18} className="topbar-date-icon" aria-hidden="true" />
           <div className="topbar-date-text">
             <span className="topbar-date-primary">{primaryDate}</span>
-            <span className="topbar-date-secondary">{secondary}</span>
+            <span className="topbar-date-secondary">{time}</span>
           </div>
         </div>
         {activeTab !== "sales" && activeTab !== "pos" && (

@@ -53,7 +53,6 @@ const CALENDAR_STYLES = [
   ["amharic", "Amharic"],
   ["full", "Amharic, long"],
   ["latin", "English"],
-  ["dual", "Ethiopian + Gregorian"],
   ["geez", "Ge'ez numerals"],
 ];
 
@@ -171,15 +170,11 @@ function ShopSection({ config, onSaveConfig }) {
 /* ---------- Calendar ---------- */
 
 function CalendarSection({ config, onSaveConfig }) {
-  const [system, setSystem] = useState(config.calendarSystem || "ethiopian");
-  const [style, setStyle] = useState(config.calendarStyle || "amharic");
+  const [style, setStyle] = useState(
+    CALENDAR_STYLES.some(([id]) => id === config.calendarStyle) ? config.calendarStyle : "amharic"
+  );
   const [now] = useState(() => new Date());
   const [saved, flash] = useFlash();
-
-  const preview =
-    system === "gregorian"
-      ? now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })
-      : formatEthiopianDate(now, style);
 
   return (
     <form
@@ -187,56 +182,34 @@ function CalendarSection({ config, onSaveConfig }) {
       onSubmit={(e) => {
         e.preventDefault();
         soundFX.playPop();
-        onSaveConfig({ ...config, calendarSystem: system, calendarStyle: style });
+        onSaveConfig({ ...config, calendarSystem: "ethiopian", calendarStyle: style });
         flash();
       }}
     >
       <SectionHead title="Calendar">
-        Which calendar the dashboard, sales history, credit due dates and receipts use.
+        Every date in the app uses the Ethiopian calendar. Choose how dates are written on receipts.
       </SectionHead>
 
-      <div className="option-cards">
-        {[
-          ["ethiopian", "Ethiopian", "Recommended"],
-          ["gregorian", "Gregorian", "International"],
-        ].map(([id, label, hint]) => (
-          <button
-            key={id}
-            type="button"
-            className={`option-card${system === id ? " is-selected" : ""}`}
-            aria-pressed={system === id}
-            onClick={() => setSystem(id)}
-          >
-            <span className="option-card-text">
-              <strong>{label}</strong>
-              <small>{hint}</small>
-            </span>
-            {system === id && <Check size={16} className="option-card-check" />}
-          </button>
-        ))}
-      </div>
-
-      {system === "ethiopian" && (
-        <div className="form-group">
-          <span className="form-label">Receipt date style</span>
-          <div className="chip-row">
-            {CALENDAR_STYLES.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`chip${style === id ? " is-selected" : ""}`}
-                onClick={() => setStyle(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      <div className="form-group">
+        <span className="form-label">Receipt date style</span>
+        <div className="chip-row">
+          {CALENDAR_STYLES.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`chip${style === id ? " is-selected" : ""}`}
+              aria-pressed={style === id}
+              onClick={() => setStyle(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
 
       <div className="set-preview">
         <span>Today looks like</span>
-        <strong>{preview}</strong>
+        <strong>{formatEthiopianDate(now, style)}</strong>
       </div>
 
       <footer className="set-actions">
