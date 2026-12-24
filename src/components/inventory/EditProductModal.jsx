@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { Pencil } from "lucide-react";
+import React from "react";
+import { Pencil, Tag } from "lucide-react";
 import Modal from "../common/Modal";
 
 const COLOR_SWATCHES = [
@@ -21,20 +21,6 @@ export default function EditProductModal({
   onSubmit,
   currency = "ETB",
 }) {
-  const { profit, marginPct, isProfitable, isThin } = useMemo(() => {
-    if (!editForm) return { profit: 0, marginPct: "0.0", isProfitable: true, isThin: false };
-    const price = parseFloat(editForm.pricePerLiter) || 0;
-    const cost = parseFloat(editForm.costPerLiter) || 0;
-    const p = price - cost;
-    const m = price > 0 ? (p / price) * 100 : 0;
-    return {
-      profit: p,
-      marginPct: m.toFixed(1),
-      isProfitable: p > 0,
-      isThin: p > 0 && m < 25,
-    };
-  }, [editForm]);
-
   if (!editForm) return null;
 
   return (
@@ -44,7 +30,7 @@ export default function EditProductModal({
       icon={Pencil}
       tone={editForm.color || "var(--primary)"}
       title={`Edit ${editForm.name}`}
-      subtitle="Prices, alert level and how it looks on the register."
+      subtitle="Name, cost, alert level and how it looks on the register."
       maxWidth="580px"
     >
       <form onSubmit={onSubmit} className="modal-form">
@@ -82,33 +68,15 @@ export default function EditProductModal({
 
         <div className="form-group-row">
           <div className="form-group">
-            <label className="form-label">Price / 1 L ({currency})</label>
+            <label className="form-label">Low-stock alert (L)</label>
             <input
               type="number"
-              step="0.5"
+              step="5"
               min="0"
-              required
               className="form-input"
-              value={editForm.pricePerLiter}
+              value={editForm.minStockAlert || 40}
               onChange={(e) =>
-                setEditForm({ ...editForm, pricePerLiter: Math.max(0, parseFloat(e.target.value) || 0) })
-              }
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Price / 0.5 L ({currency})</label>
-            <input
-              type="number"
-              step="0.5"
-              min="0"
-              required
-              className="form-input"
-              value={editForm.pricePerHalfLiter ?? editForm.pricePerLiter / 2}
-              onChange={(e) =>
-                setEditForm({
-                  ...editForm,
-                  pricePerHalfLiter: Math.max(0, parseFloat(e.target.value) || 0),
-                })
+                setEditForm({ ...editForm, minStockAlert: Math.max(0, parseFloat(e.target.value) || 0) })
               }
             />
           </div>
@@ -128,44 +96,19 @@ export default function EditProductModal({
           </div>
         </div>
 
-        <div className={`modal-result${!isProfitable ? " is-bad" : isThin ? " is-warn" : ""}`} aria-live="polite">
-          <span>
-            Profit per liter{" "}
-            <strong>
-              {profit >= 0 ? "+" : ""}
-              {profit.toFixed(2)} {currency}
-            </strong>
-          </span>
-          <span>
-            Margin <strong>{marginPct}%</strong>
-            {!isProfitable ? " · selling at a loss" : isThin ? " · thin" : ""}
-          </span>
+        <div className="form-group">
+          <label className="form-label">Scent</label>
+          <input
+            type="text"
+            className="form-input"
+            value={editForm.scent || ""}
+            onChange={(e) => setEditForm({ ...editForm, scent: e.target.value })}
+          />
         </div>
 
-        <div className="form-group-row">
-          <div className="form-group">
-            <label className="form-label">Low-stock alert (L)</label>
-            <input
-              type="number"
-              step="5"
-              min="0"
-              className="form-input"
-              value={editForm.minStockAlert || 40}
-              onChange={(e) =>
-                setEditForm({ ...editForm, minStockAlert: Math.max(0, parseFloat(e.target.value) || 0) })
-              }
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Scent</label>
-            <input
-              type="text"
-              className="form-input"
-              value={editForm.scent || ""}
-              onChange={(e) => setEditForm({ ...editForm, scent: e.target.value })}
-            />
-          </div>
-        </div>
+        <p className="input-hint edit-price-hint">
+          <Tag size={14} aria-hidden="true" /> Selling prices are set in Settings → Prices.
+        </p>
 
         {/* Theme Color Swatches */}
         <div className="form-group">

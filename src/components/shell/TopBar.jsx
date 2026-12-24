@@ -10,7 +10,6 @@ const PAGES = {
   pos: { title: "Sales", subtitle: "Ring up refills and review receipts" },
   inventory: { title: "Inventory", subtitle: "Tank levels, prices and restocks" },
   expenses: { title: "Expenses", subtitle: "What the shop spends" },
-  debts: { title: "Customer credit", subtitle: "Open balances and repayments" },
 };
 
 const greeting = (hour) => (hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
@@ -54,10 +53,12 @@ export default function TopBar({ userName, onNewSale, onOpenAccount }) {
             <span className="topbar-date-secondary">{secondary}</span>
           </div>
         </div>
-        <button type="button" className="ui-btn ui-btn--primary topbar-new-sale" onClick={onNewSale}>
-          <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
-          <span>New sale</span>
-        </button>
+        {activeTab !== "sales" && activeTab !== "pos" && (
+          <button type="button" className="ui-btn ui-btn--primary topbar-new-sale" onClick={onNewSale}>
+            <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+            <span>New sale</span>
+          </button>
+        )}
         {/* Phones have no sidebar, so this is their way into the profile and settings. */}
         <button
           type="button"

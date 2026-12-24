@@ -1,13 +1,11 @@
 import React from "react";
-import { Banknote, HandCoins, Landmark, Smartphone } from "lucide-react";
+import { Banknote, Landmark, Smartphone } from "lucide-react";
 import { soundFX } from "../../utils/audio";
-import { getDateDaysAhead, getTodayDateStr } from "../../services/formatters";
 
 const PAYMENT_METHODS = [
   { id: "Cash", label: "Cash", icon: Banknote },
   { id: "Telebirr", label: "Telebirr", icon: Smartphone },
   { id: "CBE Birr", label: "CBE Birr", icon: Landmark },
-  { id: "Credit", label: "Credit", icon: HandCoins },
 ];
 
 const QUICK_CASH = [50, 100, 200, 500, 1000];
@@ -21,8 +19,6 @@ export default function PaymentSection({
   currency,
   cashReceived,
   onCashReceivedChange,
-  dueDate,
-  onDueDateChange,
 }) {
   const received = parseFloat(cashReceived) || 0;
   const hasReceived = received > 0;
@@ -110,34 +106,6 @@ export default function PaymentSection({
         </div>
       )}
 
-      {method === "Credit" && (
-        <div className="rg-credit animate-fade">
-          <p className="rg-hint">
-            The full amount is added to this customer&apos;s credit balance. A customer name is required.
-          </p>
-          <label className="rg-field">
-            <span className="rg-label">Due date</span>
-            <input
-              type="date"
-              min={getTodayDateStr()}
-              value={dueDate}
-              onChange={(e) => onDueDateChange(e.target.value)}
-            />
-          </label>
-          <div className="rg-chips">
-            {[7, 14, 30].map((days) => (
-              <button
-                key={days}
-                type="button"
-                className={`rg-chip${dueDate === getDateDaysAhead(days) ? " is-selected" : ""}`}
-                onClick={() => onDueDateChange(getDateDaysAhead(days))}
-              >
-                {days} days
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </section>
   );
 }

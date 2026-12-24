@@ -84,40 +84,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.sidebar-new-sale {
-  height: 42px;
-  position: relative;
-}
-
-.sidebar-new-sale-kbd {
-  position: absolute;
-  right: 10px;
-  min-width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.18);
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
 .sidebar-nav {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-
-.sidebar-section-label {
-  padding: 0 10px 6px;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-subtle);
-}
-
 .sidebar-link {
   position: relative;
   display: flex;
@@ -160,19 +131,6 @@
 .sidebar-link-label {
   flex: 1;
 }
-
-.sidebar-link-kbd {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--text-subtle);
-  opacity: 0;
-  transition: opacity var(--transition-fast);
-}
-
-.sidebar-link:hover .sidebar-link-kbd {
-  opacity: 1;
-}
-
 .sidebar-count {
   min-width: 22px;
   height: 20px;
@@ -225,9 +183,15 @@
   to { transform: rotate(360deg); }
 }
 
-.sidebar-utility-row {
+.sidebar-account-row {
   display: flex;
+  align-items: center;
   gap: 6px;
+}
+
+.sidebar-account-row .sidebar-sync {
+  flex: 1;
+  min-width: 0;
 }
 
 .sidebar-utility {
@@ -448,19 +412,11 @@
 
   .sidebar-brand-text,
   .sidebar-link-label,
-  .sidebar-link-kbd,
-  .sidebar-section-label,
-  .sidebar-new-sale span,
   .sidebar-sync span,
   .sidebar-utility span,
   .sidebar-user-text,
   .sidebar-user-chevron {
     display: none;
-  }
-
-  .sidebar-new-sale {
-    width: 44px;
-    padding: 0;
   }
 
   .sidebar-nav,
@@ -495,9 +451,13 @@
     padding: 9px 0;
   }
 
-  .sidebar-utility-row {
-    flex-direction: column;
+  .sidebar-account-row {
+    flex-direction: column-reverse;
     align-items: center;
+  }
+
+  .sidebar-account-row .sidebar-sync {
+    flex: 0 0 auto;
   }
 
   .sidebar-utility {
@@ -566,7 +526,7 @@
     bottom: 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     background: rgba(255, 255, 255, 0.94);
     backdrop-filter: blur(12px);

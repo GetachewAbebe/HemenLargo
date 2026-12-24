@@ -9,7 +9,7 @@ export default function OrderItems({ cart, currency, onChangeLiters, onRemove })
           <ShoppingBasket size={22} />
         </span>
         <strong>No items yet</strong>
-        <p>Pick a container size on any product to start the order.</p>
+        <p>Choose a product, type the liters and press Add to order.</p>
       </div>
     );
   }

@@ -199,6 +199,130 @@ CREATE TABLE IF NOT EXISTS shop_config (
   PRIMARY KEY (shop_id, id)
 );
 
+-- Tables created by an older version of the app are skipped by CREATE TABLE IF NOT EXISTS,
+-- so add any column the app now uses. Without this, saves fail with errors such as
+-- 'column "local_name" of relation "products" does not exist'.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS id TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS name TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS local_name TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'General Cleanser';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS scent TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS color TEXT DEFAULT '#0d9488';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS icon_emoji TEXT DEFAULT '🧴';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS price_per_liter NUMERIC NOT NULL DEFAULT 60;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS price_per_half_liter NUMERIC;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS cost_per_liter NUMERIC NOT NULL DEFAULT 35;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_liters NUMERIC NOT NULL DEFAULT 100;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS min_stock_alert NUMERIC DEFAULT 40;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS sold_liters NUMERIC DEFAULT 0;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS id TEXT;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS invoice_number TEXT;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS date TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS customer_name TEXT DEFAULT 'Walk-in Customer';
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS customer_phone TEXT DEFAULT 'N/A';
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'Cash';
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS items JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS subtotal NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS discount NUMERIC DEFAULT 0;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS total NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS total_amount NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS total_cost NUMERIC DEFAULT 0;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS profit NUMERIC DEFAULT 0;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS total_liters NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS cash_tendered NUMERIC;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS change_due NUMERIC;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS credit_due_date TEXT;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'paid';
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS pricing_tier TEXT DEFAULT 'retail';
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Completed';
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS id TEXT;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS customer_name TEXT;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS customer_phone TEXT DEFAULT 'N/A';
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS sale_id TEXT;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS date TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS total_amount NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS paid_amount NUMERIC DEFAULT 0;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS remaining_balance NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS due_date TEXT;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Unpaid';
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE debts ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS id TEXT;
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS debt_id TEXT;
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS amount NUMERIC CHECK (amount > 0);
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'Cash';
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS note TEXT NOT NULL DEFAULT '';
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS date TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE debt_payments ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS id TEXT;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS title TEXT;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'Supplies';
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS amount NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'Cash';
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS date TEXT;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS id TEXT NOT NULL DEFAULT 'default_config';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS shop_name TEXT DEFAULT 'Sukie Liquid Soap';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS store_name TEXT DEFAULT 'Sukie Liquid Soap';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS tagline TEXT DEFAULT 'Bulk Refill & Quality Cleansers';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS owner_name TEXT DEFAULT 'Getachew';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS phone TEXT DEFAULT '+251 91 100 0000';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS address TEXT DEFAULT 'Addis Ababa, Ethiopia';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS location TEXT DEFAULT 'Addis Ababa, Ethiopia';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS currency TEXT DEFAULT 'ETB';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS calendar_system TEXT DEFAULT 'ethiopian';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS calendar_style TEXT DEFAULT 'amharic';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS receipt_footer TEXT DEFAULT 'Thank you for shopping with us! አመሰግናለሁ!';
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS tax_rate NUMERIC DEFAULT 0;
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS vat_percent NUMERIC DEFAULT 0;
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE shop_config ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- Older tables can also have required columns this app never fills (for example an old
+-- product_name). Let them be empty so they cannot block saves; their data is kept.
+DO $$
+DECLARE
+  v_spec RECORD;
+  v_column RECORD;
+BEGIN
+  FOR v_spec IN
+    SELECT * FROM (VALUES
+      ('products', ARRAY['id', 'shop_id', 'name', 'local_name', 'category', 'scent', 'color', 'icon_emoji', 'price_per_liter', 'price_per_half_liter', 'cost_per_liter', 'stock_liters', 'min_stock_alert', 'sold_liters', 'description', 'created_at']),
+      ('sales', ARRAY['id', 'shop_id', 'invoice_number', 'date', 'customer_name', 'customer_phone', 'payment_method', 'items', 'subtotal', 'discount', 'total', 'total_amount', 'total_cost', 'profit', 'total_liters', 'cash_tendered', 'change_due', 'note', 'notes', 'credit_due_date', 'payment_status', 'pricing_tier', 'status', 'created_at']),
+      ('debts', ARRAY['id', 'shop_id', 'customer_name', 'customer_phone', 'sale_id', 'date', 'total_amount', 'paid_amount', 'remaining_balance', 'due_date', 'status', 'notes', 'created_at']),
+      ('debt_payments', ARRAY['id', 'shop_id', 'debt_id', 'amount', 'payment_method', 'note', 'date', 'created_at']),
+      ('expenses', ARRAY['id', 'shop_id', 'title', 'category', 'amount', 'payment_method', 'date', 'note', 'notes', 'created_at']),
+      ('shop_config', ARRAY['id', 'shop_id', 'shop_name', 'store_name', 'tagline', 'owner_name', 'phone', 'address', 'location', 'currency', 'calendar_system', 'calendar_style', 'receipt_footer', 'tax_rate', 'vat_percent', 'created_at', 'updated_at'])
+    ) AS spec(table_name, columns)
+  LOOP
+    FOR v_column IN
+      SELECT column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = v_spec.table_name
+        AND is_nullable = 'NO'
+        AND column_default IS NULL
+        AND is_identity = 'NO'
+        AND NOT (column_name::TEXT = ANY (v_spec.columns::TEXT[]))
+    LOOP
+      EXECUTE format('ALTER TABLE public.%I ALTER COLUMN %I DROP NOT NULL', v_spec.table_name, v_column.column_name);
+    END LOOP;
+  END LOOP;
+END;
+$$;
+
 -- Backfill pre-tenant deployments into a fixed legacy shop, preserving every row.
 -- Drop the debt_payments -> debts FK first so the primary keys below can be rebuilt on re-runs.
 DO $$

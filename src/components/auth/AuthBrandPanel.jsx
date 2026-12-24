@@ -1,9 +1,9 @@
 import React from "react";
-import { BarChart3, Droplets, HandCoins, WifiOff } from "lucide-react";
+import { BarChart3, Droplets, PackageOpen, WifiOff } from "lucide-react";
 
 const FEATURES = [
-  { icon: Droplets, title: "Sell by the liter", text: "Refills, bottles and custom amounts in a few taps." },
-  { icon: HandCoins, title: "Track customer credit", text: "Know who owes what and when it's due." },
+  { icon: Droplets, title: "Sell by the liter", text: "Pick Largo or Berekina, type the liters, done." },
+  { icon: PackageOpen, title: "Know your tanks", text: "Live stock levels with low-tank alerts." },
   { icon: BarChart3, title: "See your real profit", text: "Sales, stock and expenses in one dashboard." },
   { icon: WifiOff, title: "Works offline", text: "Keeps selling without internet and syncs later." },
 ];

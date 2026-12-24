@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Search, Trash2, TriangleAlert, UserRound } from "lucide-react";
+import { Plus, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
-import ProductTile from "./pos/ProductTile";
 import OrderItems from "./pos/OrderItems";
 import PaymentSection from "./pos/PaymentSection";
 import SaleOptions from "./pos/SaleOptions";
 import { createRecordId } from "../utils/ids";
 import { getProductSalePrice } from "../services/productPricing";
-import { formatSignedAmount, getDateDaysAhead, localDateKey } from "../services/formatters";
+import { formatSignedAmount, localDateKey } from "../services/formatters";
 import { calculateCartTotals } from "../services/saleService";
 import { OWN_BOTTLE_DISCOUNT } from "../constants/containers";
 import { useNow } from "../hooks/useNow";
@@ -54,13 +53,14 @@ export default function POSView(props) {
   const isActive = props.isActive ?? true;
   const { setActiveTab, config } = context;
 
-  const [productQuery, setProductQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+  const [litersInput, setLitersInput] = useState("");
+  const litersRef = useRef(null);
   const [cart, setCart] = useState([]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [cashReceived, setCashReceived] = useState("");
-  const [creditDueDate, setCreditDueDate] = useState(() => getDateDaysAhead(7));
   const [discount, setDiscount] = useState(0);
   const [ownBottle, setOwnBottle] = useState(false);
   const [note, setNote] = useState("");
@@ -80,18 +80,36 @@ export default function POSView(props) {
     return Array.from(map.entries());
   }, [sales]);
 
-  const visibleProducts = useMemo(() => {
-    const q = productQuery.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter((p) =>
-      [p.name, p.localName, p.category, p.scent].some((field) => field?.toLowerCase().includes(q))
-    );
-  }, [products, productQuery]);
-
   const litersInOrder = useMemo(
     () => Object.fromEntries(cart.map((item) => [item.productId, item.liters])),
     [cart]
   );
+
+  // The product being added; falls back to the first one with stock left.
+  const selectedProduct = useMemo(() => {
+    const chosen = products.find((p) => p.id === selectedId);
+    if (chosen) return chosen;
+    return products.find((p) => (Number(p.stockLiters) || 0) - (litersInOrder[p.id] || 0) > 0) || products[0] || null;
+  }, [products, selectedId, litersInOrder]);
+
+  const typedLiters = parseFloat(litersInput);
+  const typedValid = Number.isFinite(typedLiters) && typedLiters > 0;
+  const typedPrice = selectedProduct && typedValid ? getProductSalePrice(selectedProduct, typedLiters) : 0;
+
+  const pickProduct = (id) => {
+    soundFX.playPop();
+    setSelectedId(id);
+    setErrorMessage("");
+    litersRef.current?.focus();
+  };
+
+  const addTypedLiters = () => {
+    if (!selectedProduct || !typedValid) return;
+    if (addToCart(selectedProduct, typedLiters)) {
+      setLitersInput("");
+      litersRef.current?.focus();
+    }
+  };
 
   // Returns true when the liters were added.
   const addToCart = (product, liters) => {
@@ -143,7 +161,6 @@ export default function POSView(props) {
     setCustomerPhone("");
     setPaymentMethod("Cash");
     setCashReceived("");
-    setCreditDueDate(getDateDaysAhead(7));
     setDiscount(0);
     setOwnBottle(false);
     setNote("");
@@ -182,20 +199,13 @@ export default function POSView(props) {
   }, [dateMode, customDate, customTime, now]);
 
   const trimmedName = customerName.trim();
-  const isCredit = paymentMethod === "Credit";
-  const creditNeedsName = isCredit && (!trimmedName || trimmedName === WALK_IN);
-  const canCheckout = cart.length > 0 && !creditNeedsName && (!isCredit || Boolean(creditDueDate));
+  const canCheckout = cart.length > 0;
 
   const handleCheckout = () => {
     setErrorMessage("");
     if (cart.length === 0) {
       soundFX.playWarning();
       setErrorMessage("Add at least one item to the order.");
-      return;
-    }
-    if (creditNeedsName) {
-      soundFX.playWarning();
-      setErrorMessage("Enter the customer's name to sell on credit.");
       return;
     }
 
@@ -214,9 +224,9 @@ export default function POSView(props) {
       totalLiters,
       cashTendered: paymentMethod === "Cash" && received > 0 ? received : null,
       changeDue: paymentMethod === "Cash" && received > 0 ? changeDue : null,
-      note: note || (isCredit ? "Sale on credit" : "Standard counter refill"),
-      status: isCredit ? "Credit" : "Completed",
-      creditDueDate: isCredit ? creditDueDate : null,
+      note: note || "Standard counter refill",
+      status: "Completed",
+      creditDueDate: null,
     });
     resetSale();
   };
@@ -238,61 +248,26 @@ export default function POSView(props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isActive]);
 
+  const availableOf = (product) => Math.max(0, (Number(product.stockLiters) || 0) - (litersInOrder[product.id] || 0));
+
+  if (products.length === 0) {
+    return (
+      <div className="rg-empty ui-card animate-fade">
+        <h3>No products yet</h3>
+        <p>Add Largo and Berekina with their tank stock in Inventory, then set prices in Settings → Prices.</p>
+        <button type="button" className="ui-btn ui-btn--primary" onClick={() => setActiveTab("inventory")}>
+          Go to Inventory
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="rg-layout animate-fade">
-      {/* Products */}
-      <section className="rg-products" aria-label="Products">
-        <div className="rg-toolbar">
-          <div className="rg-search">
-            <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Search products"
-              value={productQuery}
-              onChange={(e) => setProductQuery(e.target.value)}
-              aria-label="Search products"
-            />
-          </div>
-          <span className="rg-toolbar-count">
-            {visibleProducts.length} of {products.length} products
-          </span>
-        </div>
-
-        {products.length === 0 ? (
-          <div className="rg-empty ui-card">
-            <h3>No products yet</h3>
-            <p>Add your soaps with their prices and tank stock, and they will appear here ready to sell.</p>
-            <button type="button" className="ui-btn ui-btn--primary" onClick={() => setActiveTab("inventory")}>
-              Add products in Inventory
-            </button>
-          </div>
-        ) : visibleProducts.length === 0 ? (
-          <div className="rg-empty ui-card">
-            <h3>No products match “{productQuery}”</h3>
-            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setProductQuery("")}>
-              Clear search
-            </button>
-          </div>
-        ) : (
-          <div className="rg-grid">
-            {visibleProducts.map((product) => (
-              <ProductTile
-                key={product.id}
-                product={product}
-                currency={currency}
-                litersInOrder={litersInOrder[product.id] || 0}
-                onAdd={addToCart}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Order */}
-      <aside className="rg-order ui-card" aria-label="Current order">
-        <div className="rg-order-head">
+    <div className="rg-register animate-fade">
+      <section className="rg-form ui-card" aria-label="Sale registration">
+        <header className="rg-order-head">
           <div>
-            <h3>Current order</h3>
+            <h3>Sale registration</h3>
             <p>
               {cart.length} {cart.length === 1 ? "item" : "items"} · {totalLiters.toFixed(1)} L
             </p>
@@ -310,9 +285,9 @@ export default function POSView(props) {
               Clear
             </button>
           )}
-        </div>
+        </header>
 
-        <div className="rg-order-scroll">
+        <div className="rg-form-body">
           {errorMessage && (
             <div className="rg-alert animate-pop" role="alert">
               <TriangleAlert size={16} aria-hidden="true" />
@@ -320,14 +295,89 @@ export default function POSView(props) {
             </div>
           )}
 
-          <OrderItems cart={cart} currency={currency} onChangeLiters={changeLiters} onRemove={removeFromCart} />
+          <section className="rg-section">
+            <h4 className="rg-section-title">Product</h4>
+            <div className="rg-picks" role="radiogroup" aria-label="Product">
+              {products.map((product) => {
+                const available = availableOf(product);
+                const selected = selectedProduct?.id === product.id;
+                const isLow = (Number(product.stockLiters) || 0) <= (Number(product.minStockAlert) || 40);
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`rg-pick${selected ? " is-selected" : ""}`}
+                    style={{ "--tile-color": product.color || "#0d9488" }}
+                    disabled={available <= 0}
+                    onClick={() => pickProduct(product.id)}
+                  >
+                    <span className="rg-pick-dot" aria-hidden="true" />
+                    <span className="rg-pick-main">
+                      <strong>{product.name}</strong>
+                      <span className={isLow ? "is-low" : undefined}>
+                        {available <= 0 ? "Tank empty" : `${available.toFixed(1)} L left`}
+                      </span>
+                    </span>
+                    <span className="rg-pick-price">
+                      {Number(product.pricePerLiter) || 0}
+                      <small>{currency}/L</small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <form
+              className="rg-add-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addTypedLiters();
+              }}
+            >
+              <label className="rg-liters">
+                <span className="rg-label">Liters</span>
+                <span className="rg-liters-input">
+                  <input
+                    ref={litersRef}
+                    type="number"
+                    inputMode="decimal"
+                    min="0.1"
+                    step="0.1"
+                    placeholder="0"
+                    value={litersInput}
+                    onChange={(e) => {
+                      setErrorMessage("");
+                      setLitersInput(e.target.value);
+                    }}
+                    aria-label={selectedProduct ? `Liters of ${selectedProduct.name}` : "Liters"}
+                  />
+                  <span>L</span>
+                </span>
+              </label>
+              <div className="rg-add-price" aria-live="polite">
+                <span className="rg-label">Price</span>
+                <strong>
+                  {money(typedPrice)} <small>{currency}</small>
+                </strong>
+              </div>
+              <button type="submit" className="ui-btn ui-btn--primary rg-add-btn" disabled={!typedValid || !selectedProduct}>
+                <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
+                Add to order
+              </button>
+            </form>
+          </section>
 
           <section className="rg-section">
-            <h4 className="rg-section-title">
-              Customer{isCredit && <span className="rg-required"> · required for credit</span>}
-            </h4>
+            <h4 className="rg-section-title">Order</h4>
+            <OrderItems cart={cart} currency={currency} onChangeLiters={changeLiters} onRemove={removeFromCart} />
+          </section>
+
+          <section className="rg-section">
+            <h4 className="rg-section-title">Customer</h4>
             <div className="rg-customer-fields">
-              <label className={`rg-input-icon${creditNeedsName ? " is-invalid" : ""}`}>
+              <label className="rg-input-icon">
                 <UserRound size={16} aria-hidden="true" />
                 <input
                   type="text"
@@ -384,8 +434,6 @@ export default function POSView(props) {
             currency={currency}
             cashReceived={cashReceived}
             onCashReceivedChange={setCashReceived}
-            dueDate={creditDueDate}
-            onDueDateChange={setCreditDueDate}
           />
 
           <SaleOptions
@@ -438,11 +486,11 @@ export default function POSView(props) {
             onClick={handleCheckout}
             title="Complete sale (Ctrl + Enter)"
           >
-            {isCredit ? "Record credit sale" : "Complete sale"}
+            Complete sale
             <span className="rg-complete-kbd" aria-hidden="true">Ctrl ↵</span>
           </button>
         </div>
-      </aside>
+      </section>
     </div>
   );
 }

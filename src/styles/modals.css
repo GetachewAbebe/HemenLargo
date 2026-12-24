@@ -83,8 +83,7 @@
   color: var(--text-main);
 }
 
-.modal-form,
-.modal-body {
+.modal-form {
   display: flex;
   flex-direction: column;
   gap: 16px;

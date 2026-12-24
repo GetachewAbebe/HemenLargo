@@ -22,7 +22,6 @@ import {
   buildSalesSeries,
   filterByWindow,
   getPeriodRange,
-  openDebtsByDue,
   paymentMix,
   percentChange,
   saleLiters,
@@ -79,7 +78,6 @@ export default function DashboardView() {
   const products = context.products ?? EMPTY_ARR;
   const sales = context.sales ?? EMPTY_ARR;
   const expenses = context.expenses ?? EMPTY_ARR;
-  const debts = context.debts ?? EMPTY_ARR;
   const config = context.config ?? {};
   const { setActiveTab, setActiveReceipt, handleRestockLiters, handleAddExpense } = context;
   const currency = config.currency || "ETB";
@@ -153,9 +151,6 @@ export default function DashboardView() {
     return items.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 7);
   }, [sales, expenses]);
 
-  const openDebts = useMemo(() => openDebtsByDue(debts, now), [debts, now]);
-  const outstanding = openDebts.reduce((sum, d) => sum + d.balance, 0);
-  const overdueCount = openDebts.filter((d) => d.daysLeft !== null && d.daysLeft < 0).length;
 
   const compare = periodInfo.compare;
   const prev = previous || {};
@@ -278,7 +273,7 @@ export default function DashboardView() {
               </header>
               <ul className="db-mix">
                 {mix.map((m) => (
-                  <li key={m.method} className={m.method === "Credit" ? "is-credit" : ""}>
+                  <li key={m.method}>
                     <div className="db-mix-line">
                       <span className="db-mix-name">{m.method}</span>
                       <span className="db-mix-amount">
@@ -389,53 +384,10 @@ export default function DashboardView() {
               )}
             </section>
 
-            <section className="ui-card db-card">
-              <header className="db-card-head">
-                <div>
-                  <h3>Customer credit</h3>
-                  <p>
-                    {openDebts.length > 0
-                      ? `${money(outstanding, 0)} ${currency} outstanding${overdueCount ? ` · ${overdueCount} overdue` : ""}`
-                      : "Unpaid balances, soonest due first"}
-                  </p>
-                </div>
-                <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setActiveTab("debts")}>
-                  Credit <ArrowRight size={14} />
-                </button>
-              </header>
-              {openDebts.length === 0 ? (
-                <p className="db-empty">No one owes you money right now.</p>
-              ) : (
-                <ul className="db-debts">
-                  {openDebts.slice(0, 6).map((d) => {
-                    const overdue = d.daysLeft !== null && d.daysLeft < 0;
-                    let dueText = "No due date";
-                    if (d.daysLeft !== null) {
-                      if (d.daysLeft < 0) dueText = `${-d.daysLeft} ${d.daysLeft === -1 ? "day" : "days"} overdue`;
-                      else if (d.daysLeft === 0) dueText = "Due today";
-                      else if (d.daysLeft === 1) dueText = "Due tomorrow";
-                      else dueText = `Due in ${d.daysLeft} days`;
-                    }
-                    return (
-                      <li key={d.id} className={overdue ? "is-overdue" : ""}>
-                        <span className="db-debt-avatar" aria-hidden="true">
-                          {(d.customerName || "?").trim().charAt(0).toUpperCase()}
-                        </span>
-                        <span className="db-debt-main">
-                          <span className="db-debt-name">{d.customerName || "Customer"}</span>
-                          <span className="db-debt-due">{dueText}</span>
-                        </span>
-                        <span className="db-debt-amount">{money(d.balance)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
+            <CashDrawerCard todaySales={todaySales} todayExpenses={todayExpenses} currency={currency} />
           </div>
 
           <div className="db-row db-row--tools">
-            <CashDrawerCard todaySales={todaySales} todayExpenses={todayExpenses} currency={currency} />
 
             <section className={`ui-card db-card db-planner${showPlanner ? " is-open" : ""}`}>
               <button

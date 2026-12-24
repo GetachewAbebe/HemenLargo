@@ -195,3 +195,10 @@
   color: var(--accent-rose);
   background: var(--rose-tint);
 }
+
+.edit-price-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}

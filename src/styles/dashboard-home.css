@@ -371,8 +371,7 @@
 /* ---------- Tanks ---------- */
 
 .db-tanks,
-.db-activity,
-.db-debts {
+.db-activity {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -483,16 +482,14 @@ button.db-activity-row:hover {
   background: var(--rose-tint);
 }
 
-.db-activity-main,
-.db-debt-main {
+.db-activity-main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
-.db-activity-title,
-.db-debt-name {
+.db-activity-title {
   font-size: 0.85rem;
   font-weight: 600;
   overflow: hidden;
@@ -500,8 +497,7 @@ button.db-activity-row:hover {
   white-space: nowrap;
 }
 
-.db-activity-sub,
-.db-debt-due {
+.db-activity-sub {
   font-size: 0.74rem;
   color: var(--text-subtle);
   overflow: hidden;
@@ -509,8 +505,7 @@ button.db-activity-row:hover {
   white-space: nowrap;
 }
 
-.db-activity-amount,
-.db-debt-amount {
+.db-activity-amount {
   font-size: 0.86rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -526,53 +521,13 @@ button.db-activity-row:hover {
 }
 
 /* ---------- Debts ---------- */
-
-.db-debts {
-  gap: 4px;
-}
-
-.db-debts li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.db-debts li:last-child {
-  border-bottom: none;
-}
-
-.db-debt-avatar {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--amber-tint);
-  color: var(--accent-amber);
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.db-debts li.is-overdue .db-debt-avatar {
-  background: var(--rose-tint);
-  color: var(--accent-rose);
-}
-
-.db-debts li.is-overdue .db-debt-due {
-  color: var(--accent-rose);
-  font-weight: 600;
-}
-
 /* ---------- Cash drawer ---------- */
 
+/* Sits in a third-width column next to tanks and activity, so it stacks. */
 .db-drawer-body {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.3fr) minmax(200px, 1fr);
-  gap: 18px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 
 .db-drawer-hero {
@@ -763,13 +718,6 @@ button.db-activity-row:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .db-drawer-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .db-drawer-hero {
-    grid-column: 1 / -1;
-  }
 }
 
 @media (max-width: 720px) {
@@ -796,10 +744,6 @@ button.db-activity-row:hover {
   }
 
   .db-row--three {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .db-drawer-body {
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from "react";
 import {
-  ChevronsUpDown,
   Cloud,
   CloudOff,
-  HandCoins,
   LayoutDashboard,
   PackageOpen,
-  Plus,
   ReceiptText,
   RefreshCw,
   Settings,
@@ -23,7 +20,6 @@ const NAV_ITEMS = [
   { id: "sales", label: "Sales", icon: ShoppingCart, key: "2" },
   { id: "inventory", label: "Inventory", icon: PackageOpen, key: "3" },
   { id: "expenses", label: "Expenses", icon: ReceiptText, key: "4" },
-  { id: "debts", label: "Customer credit", shortLabel: "Credit", icon: HandCoins, key: "5" },
 ];
 
 const isTabActive = (itemId, activeTab) =>
@@ -58,13 +54,13 @@ function useSyncStatus() {
 }
 
 export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, onNewSale }) {
-  const { activeTab, setActiveTab, config, lowStockCount, unpaidDebtsCount, role } = useApp();
+  const { activeTab, setActiveTab, config, lowStockCount, role } = useApp();
   const [isMuted, setIsMuted] = useState(() => soundFX.isMuted());
   const sync = useSyncStatus();
 
   useEffect(() => soundFX.subscribe((muted) => setIsMuted(muted)), []);
 
-  // Keyboard: 1–5 switch sections, S or Q starts a new sale.
+  // Keyboard: 1–4 switch sections, S or Q starts a new sale.
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
@@ -87,7 +83,6 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
 
   const badges = {
     inventory: lowStockCount > 0 ? { text: lowStockCount, tone: "amber", title: `${lowStockCount} tank(s) low on stock` } : null,
-    debts: unpaidDebtsCount > 0 ? { text: unpaidDebtsCount, tone: "rose", title: `${unpaidDebtsCount} open credit account(s)` } : null,
   };
 
   const displayName = currentUser?.fullName || config.ownerName || "Shop user";
@@ -122,22 +117,7 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
           </span>
         </button>
 
-        <button
-          type="button"
-          className="ui-btn ui-btn--primary ui-btn--block sidebar-new-sale"
-          onClick={() => {
-            soundFX.playPop();
-            onNewSale();
-          }}
-          title="Start a new sale (S)"
-        >
-          <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
-          <span>New sale</span>
-          <span className="sidebar-new-sale-kbd" aria-hidden="true">S</span>
-        </button>
-
         <nav className="sidebar-nav" aria-label="Sections">
-          <span className="sidebar-section-label">Menu</span>
           {NAV_ITEMS.map((item) => {
             const active = isTabActive(item.id, activeTab);
             const badge = badges[item.id];
@@ -153,12 +133,10 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
               >
                 <Icon size={19} strokeWidth={active ? 2.2 : 1.9} aria-hidden="true" />
                 <span className="sidebar-link-label">{item.label}</span>
-                {badge ? (
+                {badge && (
                   <span className={`sidebar-count sidebar-count--${badge.tone}`} title={badge.title}>
                     {badge.text}
                   </span>
-                ) : (
-                  <span className="sidebar-link-kbd" aria-hidden="true">{item.key}</span>
                 )}
               </button>
             );
@@ -166,22 +144,17 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
         </nav>
 
         <div className="sidebar-footer">
-          <button
-            type="button"
-            className={`sidebar-sync sidebar-sync--${sync.tone}`}
-            onClick={sync.actionable ? onOpenSettings : undefined}
-            disabled={!sync.actionable}
-            aria-live="polite"
-            title={sync.actionable ? "Review sync issues in Settings" : sync.label}
-          >
-            <SyncIcon size={15} strokeWidth={2.2} className={sync.spin ? "spin" : undefined} aria-hidden="true" />
-            <span>{sync.label}</span>
-          </button>
-
-          <div className="sidebar-utility-row">
-            <button type="button" className="sidebar-utility" onClick={onOpenSettings} title="Shop settings">
-              <Settings size={17} aria-hidden="true" />
-              <span>Settings</span>
+          <div className="sidebar-account-row">
+            <button
+              type="button"
+              className={`sidebar-sync sidebar-sync--${sync.tone}`}
+              onClick={sync.actionable ? onOpenSettings : undefined}
+              disabled={!sync.actionable}
+              aria-live="polite"
+              title={sync.actionable ? "Review sync issues in Settings" : sync.label}
+            >
+              <SyncIcon size={15} strokeWidth={2.2} className={sync.spin ? "spin" : undefined} aria-hidden="true" />
+              <span>{sync.label}</span>
             </button>
             <button
               type="button"
@@ -199,13 +172,14 @@ export default function Sidebar({ currentUser, onOpenProfile, onOpenSettings, on
             </button>
           </div>
 
-          <button type="button" className="sidebar-user" onClick={onOpenProfile} title="Your profile">
+          {/* One entry point: the account dialog holds the profile and every shop setting. */}
+          <button type="button" className="sidebar-user" onClick={onOpenProfile} title="Profile and settings">
             <span className="sidebar-avatar" aria-hidden="true">{initials || "S"}</span>
             <span className="sidebar-user-text">
               <span className="sidebar-user-name">{displayName}</span>
               <span className="sidebar-user-role">{role === "cashier" ? "Cashier" : "Owner"}</span>
             </span>
-            <ChevronsUpDown size={16} className="sidebar-user-chevron" aria-hidden="true" />
+            <Settings size={16} className="sidebar-user-chevron" aria-hidden="true" />
           </button>
         </div>
       </aside>

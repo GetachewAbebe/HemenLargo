@@ -67,57 +67,11 @@
 
 /* ---------- Register layout ---------- */
 
-.rg-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 24px;
-  align-items: start;
-}
+/* ---------- Sale registration form ---------- */
 
-.rg-products {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-
-.rg-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.rg-toolbar-count {
-  font-size: 0.8rem;
-  color: var(--text-subtle);
-  white-space: nowrap;
-}
-
-.rg-search {
-  position: relative;
-  flex: 1;
-  max-width: 360px;
-}
-
-.rg-search svg {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-subtle);
-  pointer-events: none;
-}
-
-.rg-search input {
-  width: 100%;
-  padding-left: 38px;
-}
-
-.rg-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
-  gap: 16px;
+.rg-register {
+  max-width: 760px;
+  margin: 0 auto;
 }
 
 .rg-empty {
@@ -135,225 +89,170 @@
   font-size: 0.9rem;
 }
 
-/* ---------- Product tile ---------- */
-
-.rg-tile {
-  --tile-color: #0d9488;
-  position: relative;
+.rg-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-glass);
-  transition: border-color var(--transition-normal), box-shadow var(--transition-normal);
   overflow: hidden;
 }
 
-.rg-tile::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--tile-color);
-  opacity: 0.85;
-}
-
-.rg-tile:hover {
-  box-shadow: var(--shadow-md);
-}
-
-.rg-tile.is-in-order {
-  border-color: color-mix(in srgb, var(--tile-color) 55%, white);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile-color) 14%, transparent), var(--shadow-md);
-}
-
-.rg-tile.is-empty {
-  opacity: 0.6;
-}
-
-.rg-tile-head {
+.rg-form-body {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 22px 20px;
 }
 
-.rg-tile-mark {
+.rg-picks {
   display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--tile-color) 14%, white);
-  color: var(--tile-color);
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: 1.05rem;
-  flex-shrink: 0;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
 }
 
-.rg-tile-title {
+.rg-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  text-align: left;
+  transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.rg-pick:hover:not(:disabled) {
+  border-color: var(--tile-color);
+}
+
+.rg-pick.is-selected {
+  border-color: var(--tile-color);
+  background: color-mix(in srgb, var(--tile-color) 8%, var(--bg-surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile-color) 16%, transparent);
+}
+
+.rg-pick:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rg-pick-dot {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--tile-color);
+}
+
+.rg-pick-main {
   flex: 1;
   min-width: 0;
-}
-
-.rg-tile-title h3 {
-  font-size: 1rem;
-  line-height: 1.3;
-}
-
-.rg-tile-title p {
-  font-size: 0.78rem;
-  color: var(--text-subtle);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rg-tile-price {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.1;
 }
 
-.rg-tile-price strong {
-  font-family: var(--font-heading);
-  font-size: 1.2rem;
-  font-weight: 800;
+.rg-pick-main strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.92rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.rg-pick-main span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.rg-tile-price span {
-  font-size: 0.7rem;
-  color: var(--text-subtle);
-  font-weight: 600;
+.rg-pick-main span.is-low {
+  color: #b45309;
 }
 
-.rg-tile-level {
+.rg-pick-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.rg-pick-price small {
+  font-family: var(--font-body, inherit);
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-subtle);
+}
+
+.rg-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.rg-liters,
+.rg-add-price {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.rg-tile-level-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 22px;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.rg-tile-level-row strong {
-  color: var(--text-main);
-  font-variant-numeric: tabular-nums;
-}
-
-.rg-tile-bar {
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: var(--bg-hover);
-  overflow: hidden;
-}
-
-.rg-tile-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--tile-color);
-  transition: width var(--transition-smooth);
-}
-
-.rg-sizes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.rg-size {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 8px 4px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
-}
-
-.rg-size:hover:not(:disabled) {
-  border-color: var(--tile-color);
-  background: color-mix(in srgb, var(--tile-color) 7%, white);
-}
-
-.rg-size:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-.rg-size:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.rg-size-liters {
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.rg-size-price {
-  font-size: 0.74rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.rg-custom {
-  display: flex;
-  gap: 8px;
-}
-
-.rg-custom-input {
+.rg-liters-input {
   position: relative;
-  flex: 1;
 }
 
-.rg-custom-input input {
+.rg-liters-input input {
   width: 100%;
-  height: 38px;
-  padding-right: 28px;
+  height: 48px;
+  padding-right: 34px;
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.rg-custom-input span {
+.rg-liters-input span {
   position: absolute;
-  right: 12px;
+  right: 14px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--text-subtle);
   pointer-events: none;
 }
 
-.rg-custom-add {
-  height: 38px;
-  padding: 0 12px;
+.rg-add-price strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  font-family: var(--font-heading);
+  font-size: 1.2rem;
+  line-height: 48px;
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Order panel ---------- */
-
-.rg-order {
-  position: sticky;
-  top: calc(var(--topbar-h) + 12px);
-  display: flex;
-  flex-direction: column;
-  /* Fits below the top bar and the New sale / History switcher before scrolling. */
-  max-height: calc(100vh - var(--topbar-h) - 108px);
-  min-height: 520px;
-  overflow: hidden;
+.rg-add-price small {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-subtle);
 }
+
+.rg-add-btn {
+  height: 48px;
+  padding: 0 18px;
+}
+
+/* ---------- Order panel ---------- */
 
 .rg-order-head {
   display: flex;
@@ -373,16 +272,6 @@
   color: var(--text-subtle);
   font-variant-numeric: tabular-nums;
 }
-
-.rg-order-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px 18px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .rg-alert {
   display: flex;
   align-items: flex-start;
@@ -552,15 +441,9 @@
   color: var(--text-subtle);
 }
 
-.rg-required {
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--accent-rose);
-}
-
 .rg-customer-fields {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -584,11 +467,6 @@
 
 .rg-input-icon input {
   padding-left: 36px;
-}
-
-.rg-input-icon.is-invalid input {
-  border-color: #fda4af;
-  background: #fffafb;
 }
 
 .rg-chips {
@@ -629,7 +507,7 @@
 
 .rg-pay-methods {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
@@ -660,15 +538,7 @@
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-.rg-pay-method--credit.is-selected {
-  border-color: var(--accent-rose);
-  background: var(--rose-tint);
-  color: #be123c;
-  box-shadow: inset 0 0 0 1px var(--accent-rose);
-}
-
-.rg-cash,
-.rg-credit {
+.rg-cash {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1128,12 +998,6 @@
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 1280px) {
-  .rg-layout {
-    grid-template-columns: minmax(0, 1fr) 340px;
-  }
-}
-
 @media (max-width: 1100px) {
   .sh-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1141,15 +1005,6 @@
 }
 
 @media (max-width: 960px) {
-  .rg-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .rg-order {
-    position: static;
-    max-height: none;
-  }
-
   .sh-table-card {
     overflow-x: auto;
   }
@@ -1160,11 +1015,29 @@
 }
 
 @media (max-width: 720px) {
-  .rg-search {
-    max-width: none;
+  .rg-form-body {
+    padding: 14px 16px 18px;
   }
 
-  .rg-toolbar-count {
-    display: none;
+  .rg-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .rg-pick {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .rg-add-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rg-add-btn {
+    grid-column: 1 / -1;
+  }
+
+  .rg-customer-fields {
+    grid-template-columns: 1fr;
   }
 }

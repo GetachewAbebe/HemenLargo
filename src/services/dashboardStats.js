@@ -186,7 +186,10 @@ export function paymentMix(sales = []) {
     totals[method].count += 1;
   });
   const grand = methods.reduce((sum, m) => sum + totals[m].amount, 0);
-  return methods.map((m) => ({ ...totals[m], share: grand > 0 ? (totals[m].amount / grand) * 100 : 0 }));
+  // Credit is no longer offered; it only appears for older credit sales in the period.
+  return methods
+    .filter((m) => m !== "Credit" || totals.Credit.count > 0)
+    .map((m) => ({ ...totals[m], share: grand > 0 ? (totals[m].amount / grand) * 100 : 0 }));
 }
 
 export const debtBalance = (debt) =>

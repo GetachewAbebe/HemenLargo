@@ -51,7 +51,6 @@ const lazyWithReload = (importer) =>
 
 // Lazy-loaded secondary views for code-splitting and instant initial load
 const ExpensesView = lazyWithReload(() => import("./components/ExpensesView"));
-const DebtsView = lazyWithReload(() => import("./components/DebtsView"));
 
 function ViewLoader() {
   return (
@@ -250,7 +249,6 @@ function AppContent() {
             )}
             {activeTab === "inventory" && <InventoryView />}
             {activeTab === "expenses" && <ExpensesView />}
-            {activeTab === "debts" && <DebtsView />}
           </Suspense>
         </main>
       </div>

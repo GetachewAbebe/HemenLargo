@@ -13,10 +13,6 @@ export const INITIAL_SHOP_CONFIG = {
   taxRate: 0,
 };
 
-import { CONTAINER_PRESETS } from "../constants/containers";
-
-export const COMMON_CONTAINERS = CONTAINER_PRESETS;
-
 export const INITIAL_PRODUCTS = [
   {
     id: "prod-1",

@@ -14,7 +14,7 @@ const DATE_FILTERS = [
   ["month", "This month"],
 ];
 
-const PAYMENT_FILTERS = ["all", "Cash", "Telebirr", "CBE Birr", "Credit"];
+const PAYMENT_FILTERS = ["all", "Cash", "Telebirr", "CBE Birr"];
 
 const PAYMENT_BADGE = {
   Cash: "ui-badge--emerald",
