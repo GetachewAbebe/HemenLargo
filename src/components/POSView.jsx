@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, TriangleAlert, UserRound } from "lucide-react";
+import { Trash2, TriangleAlert, UserRound } from "lucide-react";
 import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
 import OrderItems from "./pos/OrderItems";
@@ -7,7 +7,6 @@ import PaymentSection from "./pos/PaymentSection";
 import SalesOverview from "./pos/SalesOverview";
 import SaleOptions from "./pos/SaleOptions";
 import { createRecordId } from "../utils/ids";
-import { getProductSalePrice } from "../services/productPricing";
 import { formatSignedAmount, localDateKey } from "../services/formatters";
 import { buildSaleLine, calculateCartTotals } from "../services/saleService";
 import { OWN_BOTTLE_DISCOUNT } from "../constants/containers";
@@ -77,50 +76,44 @@ export default function POSView(props) {
 
   const litersInOrder = useMemo(() => Object.fromEntries(cart.map((item) => [item.productId, item.liters])), [cart]);
 
-  // The product being added; falls back to the first one with stock left.
+  // The product whose liters are being typed; falls back to the first one with stock.
   const selectedProduct = useMemo(() => {
     const chosen = products.find((p) => p.id === selectedId);
     if (chosen) return chosen;
-    return products.find((p) => (Number(p.stockLiters) || 0) - (litersInOrder[p.id] || 0) > 0) || products[0] || null;
-  }, [products, selectedId, litersInOrder]);
+    return products.find((p) => (Number(p.stockLiters) || 0) > 0) || products[0] || null;
+  }, [products, selectedId]);
 
-  const typedLiters = parseFloat(litersInput);
-  const typedValid = Number.isFinite(typedLiters) && typedLiters > 0;
-  const typedPrice = selectedProduct && typedValid ? getProductSalePrice(selectedProduct, typedLiters) : 0;
+  const stockOf = (product) => Number(product?.stockLiters) || 0;
+  // More than the tank holds: the order leaves it out and the sale can't be completed.
+  const isOverStock = Boolean(selectedProduct) && parseFloat(litersInput) > stockOf(selectedProduct);
+  const alertMessage = isOverStock
+    ? `Only ${stockOf(selectedProduct).toFixed(1)} L of ${amharicName(selectedProduct)} left in the tank.`
+    : errorMessage;
 
+  // The liters box always shows the picked product's liters in the order.
   const pickProduct = (id) => {
     soundFX.playPop();
+    if (id !== selectedProduct?.id) setLitersInput(litersInOrder[id] ? String(litersInOrder[id]) : "");
     setSelectedId(id);
     setErrorMessage("");
     litersRef.current?.focus();
   };
 
-  const addTypedLiters = () => {
-    if (!selectedProduct || !typedValid) return;
-    if (addToCart(selectedProduct, typedLiters)) {
-      setLitersInput("");
-      litersRef.current?.focus();
-    }
-  };
-
-  // Returns true when the liters were added.
-  const addToCart = (product, liters) => {
+  // Typing puts the liters straight into the order; an empty box takes the product out.
+  const typeLiters = (value) => {
     setErrorMessage("");
-    const qty = parseFloat(liters);
-    if (!qty || qty <= 0) return false;
-    const newTotal = (litersInOrder[product.id] || 0) + qty;
-    if (newTotal > product.stockLiters) {
-      soundFX.playWarning();
-      setErrorMessage(`Only ${product.stockLiters.toFixed(1)} L of ${amharicName(product)} left in the tank.`);
-      return false;
-    }
-    soundFX.playPop();
-    setCart((prev) =>
-      prev.some((item) => item.productId === product.id)
-        ? prev.map((item) => (item.productId === product.id ? cartLine(product, newTotal) : item))
-        : [...prev, cartLine(product, qty)],
-    );
-    return true;
+    setLitersInput(value);
+    if (!selectedProduct) return;
+    setSelectedId(selectedProduct.id);
+    const liters = parseFloat(value);
+    const isValid = liters > 0 && liters <= stockOf(selectedProduct);
+    setCart((prev) => {
+      if (!isValid) return prev.filter((line) => line.productId !== selectedProduct.id);
+      const line = cartLine(selectedProduct, liters);
+      return prev.some((item) => item.productId === line.productId)
+        ? prev.map((item) => (item.productId === line.productId ? line : item))
+        : [...prev, line];
+    });
   };
 
   const changeLiters = (productId, delta) => {
@@ -135,6 +128,7 @@ export default function POSView(props) {
       return;
     }
     soundFX.playPop();
+    if (productId === selectedProduct?.id) setLitersInput(newLiters > 0 ? String(newLiters) : "");
     setCart((prev) =>
       newLiters <= 0
         ? prev.filter((line) => line.productId !== productId)
@@ -144,11 +138,13 @@ export default function POSView(props) {
 
   const removeFromCart = (productId) => {
     soundFX.playTrash();
+    if (productId === selectedProduct?.id) setLitersInput("");
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   };
 
   const resetSale = useCallback(() => {
     setCart([]);
+    setLitersInput("");
     setCustomerName("");
     setCustomerPhone("");
     setPaymentMethod("Cash");
@@ -176,13 +172,17 @@ export default function POSView(props) {
   const isBackDated = dayValue !== todayKey;
 
   const trimmedName = customerName.trim();
-  const canCheckout = cart.length > 0;
+  const canCheckout = cart.length > 0 && !isOverStock;
 
   const handleCheckout = () => {
     setErrorMessage("");
+    if (isOverStock) {
+      soundFX.playWarning();
+      return;
+    }
     if (cart.length === 0) {
       soundFX.playWarning();
-      setErrorMessage("Add at least one item to the order.");
+      setErrorMessage("Type the liters first.");
       return;
     }
 
@@ -265,10 +265,10 @@ export default function POSView(props) {
         </header>
 
         <div className="rg-form-body">
-          {errorMessage && (
+          {alertMessage && (
             <div className="rg-alert animate-pop" role="alert">
               <TriangleAlert size={16} aria-hidden="true" />
-              <span>{errorMessage}</span>
+              <span>{alertMessage}</span>
             </div>
           )}
 
@@ -288,14 +288,14 @@ export default function POSView(props) {
                       aria-checked={selected}
                       className={`rg-pick${selected ? " is-selected" : ""}`}
                       style={{ "--tile-color": product.color || "#0d9488" }}
-                      disabled={available <= 0}
+                      disabled={stockOf(product) <= 0}
                       onClick={() => pickProduct(product.id)}
                     >
                       <span className="rg-pick-dot" aria-hidden="true" />
                       <span className="rg-pick-main">
                         <strong title={amharicName(product)}>{amharicName(product)}</strong>
                         <span className={isLow ? "is-low" : undefined}>
-                          {available <= 0 ? "Tank empty" : `${available.toFixed(1)} L left`}
+                          {stockOf(product) <= 0 ? "Tank empty" : `${available.toFixed(1)} L left`}
                         </span>
                       </span>
                       <span className="rg-pick-price">
@@ -314,43 +314,24 @@ export default function POSView(props) {
                 />
               </div>
 
-              <form
-                className="rg-add-row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addTypedLiters();
-                }}
-              >
-                <label className="rg-liters">
-                  <span className="rg-label">Liters</span>
-                  <span className="rg-liters-input">
-                    <input
-                      ref={litersRef}
-                      type="number"
-                      inputMode="decimal"
-                      min="0.1"
-                      step="0.1"
-                      placeholder="0"
-                      value={litersInput}
-                      onChange={(e) => {
-                        setErrorMessage("");
-                        setLitersInput(e.target.value);
-                      }}
-                      aria-label={selectedProduct ? `Liters of ${amharicName(selectedProduct)}` : "Liters"}
-                    />
-                    <span>L</span>
-                  </span>
-                </label>
-                <button
-                  type="submit"
-                  className="ui-btn ui-btn--primary rg-add-btn"
-                  disabled={!typedValid || !selectedProduct}
-                  aria-live="polite"
-                >
-                  <Plus size={17} strokeWidth={2.4} aria-hidden="true" />
-                  {typedValid ? `Add · ${money(typedPrice)} ${currency}` : "Add to order"}
-                </button>
-              </form>
+              <label className="rg-liters">
+                <span className="rg-label">
+                  Liters{selectedProduct ? ` of ${amharicName(selectedProduct)}` : ""}
+                </span>
+                <span className="rg-liters-input">
+                  <input
+                    ref={litersRef}
+                    type="number"
+                    inputMode="decimal"
+                    min="0.1"
+                    step="0.1"
+                    placeholder="0"
+                    value={litersInput}
+                    onChange={(e) => typeLiters(e.target.value)}
+                  />
+                  <span>L</span>
+                </span>
+              </label>
             </section>
 
             <section className="rg-section">

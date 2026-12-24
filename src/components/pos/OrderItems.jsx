@@ -4,7 +4,7 @@ import { amharicName } from "../../utils/productName";
 
 export default function OrderItems({ cart, currency, onChangeLiters, onRemove }) {
   if (cart.length === 0) {
-    return <p className="rg-order-empty">No items yet. Pick a product, type the liters and press Add.</p>;
+    return <p className="rg-order-empty">No items yet. Pick a product and type the liters.</p>;
   }
 
   return (

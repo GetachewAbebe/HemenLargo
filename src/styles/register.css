@@ -193,15 +193,8 @@
   color: var(--text-subtle);
 }
 
-.rg-add-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-  margin-top: 4px;
-}
-
 .rg-liters {
+  margin-top: 4px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -228,13 +221,6 @@
   font-weight: 600;
   color: var(--text-subtle);
   pointer-events: none;
-}
-
-.rg-add-btn {
-  height: 48px;
-  min-width: 190px;
-  padding: 0 18px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Order panel ---------- */
@@ -868,14 +854,6 @@
   .rg-pick {
     padding: 10px;
     gap: 8px;
-  }
-
-  .rg-add-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rg-add-btn {
-    min-width: 0;
   }
 
   .rg-customer-fields {
