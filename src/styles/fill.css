@@ -32,22 +32,9 @@
     place-content: center;
   }
 
-  .db-row--chart {
+  .db-row--today,
+  .db-row--trends {
     flex: 1 0 auto;
-  }
-
-  .db-row--three {
-    flex: 1 0 auto;
-  }
-
-  /* Tanks stretch with their card. */
-  .db-tanks {
-    align-content: stretch;
-  }
-
-  .db-tank-vessel {
-    flex: 1 0 190px;
-    width: min(100%, 120px);
   }
 
   .db-drawer-body {
@@ -58,7 +45,7 @@
   /* Long lists take the height of their row and scroll inside it. */
   .db-activity {
     flex: 1 1 0px;
-    min-height: 330px;
+    min-height: 250px;
     overflow-y: auto;
   }
 

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Banknote, Check, Pencil, Smartphone, X } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
 import { soundFX } from "../../utils/audio";
 
 const FLOAT_KEY = "sukie_cash_drawer_float";
@@ -24,8 +24,6 @@ export default function CashDrawerCard({ todaySales, todayExpenses, currency }) 
   const [draft, setDraft] = useState(null);
 
   const cashSales = sumBy(todaySales, (s) => s.paymentMethod === "Cash" || !s.paymentMethod, "total");
-  const telebirr = sumBy(todaySales, (s) => s.paymentMethod === "Telebirr", "total");
-  const cbe = sumBy(todaySales, (s) => s.paymentMethod === "CBE Birr", "total");
   const cashOut = sumBy(todayExpenses, (e) => !e.paymentMethod || e.paymentMethod === "Cash", "amount");
   const expected = openingFloat + cashSales - cashOut;
 
@@ -112,19 +110,6 @@ export default function CashDrawerCard({ todaySales, todayExpenses, currency }) 
             <dd className="is-loss">{money(cashOut)}</dd>
           </div>
         </dl>
-
-        <div className="db-drawer-digital">
-          <div>
-            <Smartphone size={15} />
-            <span>Telebirr</span>
-            <strong>{money(telebirr)}</strong>
-          </div>
-          <div>
-            <Banknote size={15} />
-            <span>CBE Birr</span>
-            <strong>{money(cbe)}</strong>
-          </div>
-        </div>
       </div>
     </section>
   );

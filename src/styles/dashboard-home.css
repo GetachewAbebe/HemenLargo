@@ -147,20 +147,6 @@
   align-items: start;
 }
 
-.db-row--chart {
-  grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr);
-  align-items: stretch;
-}
-
-.db-row--three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-}
-
-.db-row--tools {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .db-card {
   display: flex;
   flex-direction: column;
@@ -358,8 +344,7 @@
   transition: width var(--transition-smooth);
 }
 
-.db-mix-meta,
-.db-tank-meta {
+.db-mix-meta {
   margin-top: 4px;
   font-size: 0.74rem;
   color: var(--text-subtle);
@@ -368,35 +353,12 @@
 
 /* ---------- Tanks ---------- */
 
-.db-tanks,
 .db-activity {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-}
-
-.db-tanks {
-  gap: 14px;
-}
-
-.db-tank-name {
-  font-size: 0.86rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.db-tank-stock {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.84rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* ---------- Activity ---------- */
@@ -575,35 +537,8 @@ button.db-activity-row:hover {
   height: 32px;
 }
 
-.db-drawer-digital {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
 .db-drawer-lines > div:last-child {
   border-bottom: none;
-}
-
-.db-drawer-digital > div {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  column-gap: 6px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.db-drawer-digital strong {
-  grid-column: 1 / -1;
-  margin-top: 2px;
-  color: var(--text-main);
-  font-size: 0.95rem;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Production planner ---------- */
@@ -662,23 +597,9 @@ button.db-activity-row:hover {
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 1280px) {
-  .db-row--three {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .db-row--three > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 1100px) {
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .db-row--chart {
-    grid-template-columns: minmax(0, 1fr);
   }
 
 }
@@ -704,10 +625,6 @@ button.db-activity-row:hover {
   .db-view-switch button {
     flex: 1;
     justify-content: center;
-  }
-
-  .db-row--three {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .stat-card-value {
@@ -839,8 +756,6 @@ button.db-activity-row:hover {
   box-shadow: 0 4px 10px -3px color-mix(in srgb, var(--kpi-color) 60%, transparent);
 }
 
-
-
 .stat-card--hero {
   border: none;
   background:
@@ -931,26 +846,12 @@ button.db-activity-row:hover {
 }
 
 /* Tanks: a vessel per product, filled to its level. */
-.db-tanks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 16px;
-  flex: 1;
-  align-content: center;
-}
-
-.db-tank {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
 
 .db-tank-vessel {
   position: relative;
-  width: 84px;
-  height: 190px;
+  width: 92px;
+  min-height: 170px;
+  flex-shrink: 0;
   overflow: hidden;
   border: 2px solid color-mix(in srgb, var(--tank-color) 35%, var(--border-light));
   border-radius: 18px 18px 14px 14px;
@@ -1006,40 +907,6 @@ button.db-activity-row:hover {
   font-weight: 700;
   color: var(--text-main);
   font-variant-numeric: tabular-nums;
-}
-
-.db-tank.is-low .db-tank-vessel {
-  border-color: #f59e0b;
-}
-
-.db-tank-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.db-tank-name {
-  max-width: 100%;
-}
-
-.db-tank-stock {
-  font-family: var(--font-heading);
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: color-mix(in srgb, var(--tank-color) 60%, var(--text-main));
-}
-
-.db-tank-stock small {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-subtle);
-}
-
-.db-tank-meta {
-  margin-top: 0;
 }
 
 /* Cash drawer: the expected cash is the headline. */
@@ -1106,4 +973,137 @@ button.db-activity-row:hover {
   box-shadow: var(--shadow-sm);
   font-weight: 500;
   color: var(--text-muted);
+}
+
+/* ---------- Dashboard rows ---------- */
+
+.db-row {
+  align-items: stretch;
+}
+
+.db-row--today {
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+}
+
+.db-row--trends {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr);
+}
+
+/* One panel per product: its tank next to what it earned. */
+.db-products {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-product {
+  display: flex;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--tank-color) 18%, var(--border-light));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--tank-color) 5%, var(--bg-surface));
+}
+
+.db-product.is-low .db-tank-vessel {
+  border-color: #f59e0b;
+}
+
+.db-tank-pct {
+  text-align: center;
+}
+
+.db-product-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.db-product-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.db-product-head h4 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+}
+
+.db-product-stock {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.db-product-stock strong {
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  color: var(--text-main);
+}
+
+.db-product-facts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.db-product-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid color-mix(in srgb, var(--tank-color) 14%, var(--border-subtle));
+  font-size: 0.85rem;
+}
+
+.db-product-facts dt {
+  color: var(--text-muted);
+}
+
+.db-product-facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-product-facts dd.is-profit {
+  color: var(--accent-emerald);
+}
+
+.db-product-facts dd.is-loss {
+  color: var(--accent-rose);
+}
+
+@media (max-width: 1360px) {
+  .db-row--trends {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .db-row--trends > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .db-row--today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .db-row--trends {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

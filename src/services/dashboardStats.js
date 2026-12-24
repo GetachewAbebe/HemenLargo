@@ -95,12 +95,6 @@ export function percentChange(current, previous) {
   return ((current - previous) / Math.abs(previous)) * 100;
 }
 
-const hourLabel = (hour) => {
-  const suffix = hour < 12 ? "am" : "pm";
-  const h = hour % 12 === 0 ? 12 : hour % 12;
-  return `${h}${suffix}`;
-};
-
 const dayLabel = (date, calendarSystem) => {
   if (calendarSystem === "ethiopian") {
     const eth = toEthiopianDate(date);
@@ -124,7 +118,7 @@ const monthKey = (date, calendarSystem) => {
 
 /**
  * Revenue buckets for the chart:
- * today → hours, 7 days → days, month → days so far, all → months (last 12).
+ * 7 days → days, month → days so far, all → months (last 12).
  */
 export function buildSalesSeries(sales, period, now = new Date(), calendarSystem = "ethiopian") {
   const addSale = (bucket, sale) => {
@@ -133,20 +127,6 @@ export function buildSalesSeries(sales, period, now = new Date(), calendarSystem
     bucket.count += 1;
   };
   const blank = (key, label, detail) => ({ key, label, detail, revenue: 0, profit: 0, count: 0 });
-
-  if (period === "today") {
-    const start = startOfDay(now);
-    const todays = filterByWindow(sales, start, addDays(start, 1));
-    const hours = todays.map((s) => new Date(s.date).getHours());
-    const first = Math.min(7, ...hours);
-    const last = Math.max(19, now.getHours(), ...hours);
-    const buckets = [];
-    for (let h = first; h <= last; h += 1) {
-      buckets.push(blank(String(h), hourLabel(h), `${hourLabel(h)} – ${hourLabel((h + 1) % 24)}`));
-    }
-    todays.forEach((s) => addSale(buckets[new Date(s.date).getHours() - first], s));
-    return buckets;
-  }
 
   if (period === "week" || period === "month") {
     const start = period === "week" ? addDays(startOfDay(now), -6) : monthStart(now, calendarSystem);
@@ -205,6 +185,35 @@ export function dailyLiters(sales = [], product, now = new Date(), count = 14, c
     });
   });
   return days;
+}
+
+/** Days until the tank is empty, at the pace of `days` (from dailyLiters). Null without recent sales. */
+export function tankDaysLeft(stock, days) {
+  // Averaged from the first day with a sale, so a new product isn't shown as lasting for years.
+  const firstSale = days.findIndex((day) => day.liters > 0);
+  if (firstSale < 0) return null;
+  const sold = days.reduce((sum, day) => sum + day.liters, 0);
+  return Math.floor((Number(stock) || 0) / (sold / (days.length - firstSale)));
+}
+
+/** Liters, revenue and profit of one product. A sale's discount is shared over its lines by price. */
+export function productTotals(sales = [], product) {
+  const name = amharicName(product);
+  const totals = { liters: 0, revenue: 0, profit: 0 };
+  sales.forEach((sale) => {
+    const items = sale.items || [];
+    const listTotal = items.reduce((sum, item) => sum + (Number(item.totalPrice) || 0), 0);
+    const paidShare = listTotal > 0 ? (Number(sale.total) || 0) / listTotal : 1;
+    items.forEach((item) => {
+      if (item.productId !== product.id && amharicName(item) !== name) return;
+      const liters = Number(item.liters) || 0;
+      const revenue = (Number(item.totalPrice) || 0) * paidShare;
+      totals.liters += liters;
+      totals.revenue += revenue;
+      totals.profit += revenue - (Number(item.totalCost ?? liters * (Number(item.costPerLiter) || 0)) || 0);
+    });
+  });
+  return totals;
 }
 
 export function paymentMix(sales = []) {

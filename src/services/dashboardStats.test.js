@@ -7,7 +7,9 @@ import {
   openDebtsByDue,
   paymentMix,
   percentChange,
+  productTotals,
   summarize,
+  tankDaysLeft,
 } from "./dashboardStats";
 
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).toISOString();
@@ -95,13 +97,6 @@ describe("summaries", () => {
 describe("buildSalesSeries", () => {
   const now = new Date(2026, 11, 24, 15, 30);
 
-  it("buckets today by hour", () => {
-    const series = buildSalesSeries([sale(at(2026, 12, 24, 9), 100), sale(at(2026, 12, 23, 9), 999)], "today", now);
-    const nine = series.find((b) => b.key === "9");
-    expect(nine.revenue).toBe(100);
-    expect(series.reduce((sum, b) => sum + b.revenue, 0)).toBe(100);
-  });
-
   it("has one bucket per day for the last 7 days", () => {
     const series = buildSalesSeries([sale(at(2026, 12, 20), 100)], "week", now);
     expect(series).toHaveLength(7);
@@ -135,6 +130,35 @@ describe("dailyLiters", () => {
     expect(days.at(-1).liters).toBe(3.5);
     expect(days[0].liters).toBe(4);
     expect(days.reduce((sum, d) => sum + d.liters, 0)).toBe(7.5);
+  });
+});
+
+describe("tankDaysLeft", () => {
+  const days = (...liters) => liters.map((value) => ({ liters: value }));
+
+  it("uses the pace since the first sale", () => {
+    expect(tankDaysLeft(90, days(0, 0, 6, 0, 3))).toBe(30);
+  });
+
+  it("is unknown without sales and zero for an empty tank", () => {
+    expect(tankDaysLeft(90, days(0, 0))).toBeNull();
+    expect(tankDaysLeft(0, days(0, 5))).toBe(0);
+  });
+});
+
+describe("productTotals", () => {
+  it("shares a sale's discount between its products", () => {
+    const sales = [
+      {
+        total: 360,
+        items: [
+          { productId: "a", name: "Largo", liters: 3, totalPrice: 300, totalCost: 150 },
+          { productId: "b", name: "Berekina", liters: 1, totalPrice: 100, totalCost: 40 },
+        ],
+      },
+    ];
+    expect(productTotals(sales, { id: "a", name: "Largo" })).toEqual({ liters: 3, revenue: 270, profit: 120 });
+    expect(productTotals(sales, { id: "b", name: "Berekina" })).toEqual({ liters: 1, revenue: 90, profit: 50 });
   });
 });
 

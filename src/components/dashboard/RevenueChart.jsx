@@ -47,7 +47,7 @@ export default function RevenueChart({ data, currency, emptyText = "No sales in 
   const plotW = Math.max(10, width - PAD.left - PAD.right);
   const plotH = height - PAD.top - PAD.bottom;
   const slot = plotW / Math.max(1, data.length);
-  const barW = Math.max(4, Math.min(36, slot * 0.62));
+  const barW = Math.max(4, Math.min(56, slot * 0.62));
   const ticks = Array.from({ length: TICK_COUNT + 1 }, (_, i) => (max / TICK_COUNT) * i);
   const labelEvery = Math.max(1, Math.ceil(data.length / Math.floor(plotW / 44)));
   const y = (value) => PAD.top + plotH - (value / max) * plotH;

@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, Droplets, Pencil, Plus, Trash2 } from "lucide-react";
+import { tankDaysLeft } from "../../services/dashboardStats";
 import DailyLiters from "./DailyLiters";
 import { amharicName } from "../../utils/productName";
 
@@ -23,9 +24,7 @@ export default function ProductCard({ product, days, currency, onRefill, onEdit,
 
   const soldToday = days.at(-1).liters;
   const soldRecently = days.reduce((sum, day) => sum + day.liters, 0);
-  // Averaged from the first day with a sale, so a new product isn't shown as lasting for years.
-  const sellingDays = days.length - days.findIndex((day) => day.liters > 0);
-  const daysLeft = soldRecently > 0 ? Math.floor(stock / (soldRecently / sellingDays)) : null;
+  const daysLeft = tankDaysLeft(stock, days);
 
   let status = { label: "In stock", tone: "emerald" };
   if (isEmpty) status = { label: "Empty", tone: "rose" };
