@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { History, ShoppingCart } from "lucide-react";
 import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
 import POSView from "./POSView";
@@ -6,6 +7,7 @@ import SalesView from "./SalesView";
 
 export default function SalesHubView({
   initialSubView = "register",
+  newSaleRequest = 0,
   sales: propSales,
   config: propConfig,
   currency: propCurrency,
@@ -19,69 +21,67 @@ export default function SalesHubView({
   const currency = propCurrency ?? config.currency ?? "ETB";
   const onSelectReceipt = propOnSelectReceipt ?? context.setActiveReceipt;
   const onVoidSale = propOnVoidSale ?? context.handleVoidSale;
-  const onCompleteSale = context.handleCompleteSale;
+  const canVoid = context.isOwner;
 
-  const [subView, setSubView] = useState(() => {
-    if (initialSubView === "records") return "records";
-    return "register";
-  });
+  const [subView, setSubView] = useState(initialSubView === "records" ? "records" : "register");
 
-  const handleSwitchTab = (tab) => {
+  // A "New sale" click elsewhere in the app brings the register forward.
+  const [seenSaleRequest, setSeenSaleRequest] = useState(newSaleRequest);
+  if (newSaleRequest !== seenSaleRequest) {
+    setSeenSaleRequest(newSaleRequest);
+    setSubView("register");
+  }
+
+  const switchTo = (view) => {
+    if (view === subView) return;
     soundFX.playPop();
-    setSubView(tab);
+    setSubView(view);
   };
 
   return (
-    <div className="view-content-wrapper sales-hub-wrapper animate-fade">
-      {/* One sales register and a separate history view */}
-      <div className="sales-hub-topbar no-print">
-        <div className="sales-hub-switcher-card">
-          <div className="sales-hub-tabs">
-            <button
-              type="button"
-              className={`sales-hub-tab-btn ${subView === "register" ? "active" : ""}`}
-              onClick={() => handleSwitchTab("register")}
-              title="Register a sale for any product"
-            >
-              <span>New Sale (አዲስ ሽያጭ)</span>
-            </button>
-
-            <button
-              type="button"
-              className={`sales-hub-tab-btn ${subView === "records" ? "active" : ""}`}
-              onClick={() => handleSwitchTab("records")}
-              title="Past sales history and printed receipts"
-            >
-              <span>Sales History (የሽያጭ መዝገብ)</span>
-              {sales && sales.length > 0 && (
-                <span className="sales-hub-pill-badge">{sales.length}</span>
-              )}
-            </button>
-          </div>
-        </div>
+    <div className="sh-wrapper animate-fade">
+      <div className="sh-switcher no-print" role="tablist" aria-label="Sales views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subView === "register"}
+          className={subView === "register" ? "is-selected" : ""}
+          onClick={() => switchTo("register")}
+        >
+          <ShoppingCart size={16} aria-hidden="true" />
+          New sale
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subView === "records"}
+          className={subView === "records" ? "is-selected" : ""}
+          onClick={() => switchTo("records")}
+        >
+          <History size={16} aria-hidden="true" />
+          History
+          {sales.length > 0 && <span className="sh-switcher-count">{sales.length}</span>}
+        </button>
       </div>
 
-      {/* Active Sub-View */}
-      <div className="sales-hub-view-container">
-        {subView === "register" && (
-          <POSView
-            products={products}
-            sales={sales}
-            currency={currency}
-            onCompleteSale={onCompleteSale}
-          />
-        )}
-
-        {subView === "records" && (
-          <SalesView
-            sales={sales}
-            config={config}
-            currency={currency}
-            onSelectReceipt={onSelectReceipt}
-            onVoidSale={onVoidSale}
-            onNavigateToRegister={() => handleSwitchTab("register")}
-          />
-        )}
+      {/* Both views stay mounted so an order in progress survives a look at the history. */}
+      <div hidden={subView !== "register"}>
+        <POSView
+          products={products}
+          sales={sales}
+          currency={currency}
+          onCompleteSale={context.handleCompleteSale}
+          isActive={subView === "register"}
+        />
+      </div>
+      <div hidden={subView !== "records"}>
+        <SalesView
+          sales={sales}
+          calendarSystem={config.calendarSystem}
+          currency={currency}
+          onSelectReceipt={onSelectReceipt}
+          onVoidSale={canVoid ? onVoidSale : null}
+        />
       </div>
     </div>
   );

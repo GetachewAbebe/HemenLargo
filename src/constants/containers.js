@@ -6,3 +6,6 @@ export const CONTAINER_PRESETS = [
   { label: "10.0 L", liters: 10.0, name: "10L Can", code: "10L" },
   { label: "20.0 L", liters: 20.0, name: "20L Jerrycan", code: "20L" },
 ];
+
+// Discount when the customer brings their own bottle.
+export const OWN_BOTTLE_DISCOUNT = 5;

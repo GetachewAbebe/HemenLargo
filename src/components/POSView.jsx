@@ -1,15 +1,19 @@
-import React, { useState, useMemo } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Search, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import { soundFX } from "../utils/audio";
 import { useApp } from "../context";
-import DispenserStation from "./pos/DispenserStation";
-import CartItemList from "./pos/CartItemList";
-import CustomerSection from "./pos/CustomerSection";
-import CashTenderCard from "./pos/CashTenderCard";
-import SaleDateSelector from "./pos/SaleDateSelector";
+import ProductTile from "./pos/ProductTile";
+import OrderItems from "./pos/OrderItems";
+import PaymentSection from "./pos/PaymentSection";
+import SaleOptions from "./pos/SaleOptions";
 import { createRecordId } from "../utils/ids";
 import { getProductSalePrice } from "../services/productPricing";
-import { localDateKey, formatSignedAmount } from "../services/formatters";
+import { formatSignedAmount, getDateDaysAhead, localDateKey } from "../services/formatters";
 import { calculateCartTotals } from "../services/saleService";
+import { OWN_BOTTLE_DISCOUNT } from "../constants/containers";
+import { useNow } from "../hooks/useNow";
+
+const WALK_IN = "Walk-in Customer";
 
 function generateReceiptId() {
   const d = new Date();
@@ -17,145 +21,114 @@ function generateReceiptId() {
   return createRecordId(`REC-${datePart}`);
 }
 
+const currentTimeStr = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+const money = (value) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Builds a cart line for `liters` of `product`, priced with its 1 L / 0.5 L prices.
+const cartLine = (product, liters) => {
+  const totalPrice = getProductSalePrice(product, liters);
+  return {
+    productId: product.id,
+    name: product.name,
+    localName: product.localName,
+    pricePerLiter: Number((totalPrice / liters).toFixed(2)),
+    costPerLiter: product.costPerLiter,
+    liters: Number(liters.toFixed(2)),
+    totalPrice,
+    totalCost: Number((liters * product.costPerLiter).toFixed(2)),
+    color: product.color,
+    scent: product.scent,
+  };
+};
+
 export default function POSView(props) {
   const context = useApp();
   const products = props.products ?? context.products;
   const sales = props.sales ?? context.sales;
   const currency = props.currency ?? context.currency;
   const onCompleteSale = props.onCompleteSale ?? context.handleCompleteSale;
-  const setActiveTab = context.setActiveTab;
+  const isActive = props.isActive ?? true;
+  const { setActiveTab, config } = context;
 
+  const [productQuery, setProductQuery] = useState("");
   const [cart, setCart] = useState([]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [cashTendered, setCashTendered] = useState("");
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [byocDiscountActive, setByocDiscountActive] = useState(false);
-  const [customLiters, setCustomLiters] = useState({});
-  const [saleNotes, setSaleNotes] = useState("");
+  const [cashReceived, setCashReceived] = useState("");
+  const [creditDueDate, setCreditDueDate] = useState(() => getDateDaysAhead(7));
+  const [discount, setDiscount] = useState(0);
+  const [ownBottle, setOwnBottle] = useState(false);
+  const [note, setNote] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [dateMode, setDateMode] = useState("today"); // 'today' | 'yesterday' | 'custom'
+  const [customDate, setCustomDate] = useState(() => localDateKey());
+  const [customTime, setCustomTime] = useState(currentTimeStr);
 
-  // Sale Registration Date State
-  const [saleDateMode, setSaleDateMode] = useState("today"); // 'today' | 'yesterday' | 'custom'
-  const [customDateStr, setCustomDateStr] = useState(() => localDateKey());
-  const [customTimeStr, setCustomTimeStr] = useState(() => {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  });
-
-  // Quick repeat customer suggestions from past sales
   const recentCustomers = useMemo(() => {
     const map = new Map();
-    sales.forEach((item) => {
-      if (item.customerName && item.customerName !== "Walk-in Customer" && !map.has(item.customerName)) {
-        map.set(item.customerName, item.customerPhone && item.customerPhone !== "N/A" ? item.customerPhone : "");
+    for (const sale of sales) {
+      if (sale.customerName && sale.customerName !== WALK_IN && !map.has(sale.customerName)) {
+        map.set(sale.customerName, sale.customerPhone && sale.customerPhone !== "N/A" ? sale.customerPhone : "");
       }
-    });
-    return Array.from(map.entries()).slice(0, 5);
+      if (map.size >= 6) break;
+    }
+    return Array.from(map.entries());
   }, [sales]);
 
-  // Add items to cart
-  const addToCart = (product, litersToAdd) => {
+  const visibleProducts = useMemo(() => {
+    const q = productQuery.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter((p) =>
+      [p.name, p.localName, p.category, p.scent].some((field) => field?.toLowerCase().includes(q))
+    );
+  }, [products, productQuery]);
+
+  const litersInOrder = useMemo(
+    () => Object.fromEntries(cart.map((item) => [item.productId, item.liters])),
+    [cart]
+  );
+
+  // Returns true when the liters were added.
+  const addToCart = (product, liters) => {
     setErrorMessage("");
-    const qty = parseFloat(litersToAdd);
-    if (!qty || qty <= 0) return;
-
-    if (qty > product.stockLiters) {
+    const qty = parseFloat(liters);
+    if (!qty || qty <= 0) return false;
+    const newTotal = (litersInOrder[product.id] || 0) + qty;
+    if (newTotal > product.stockLiters) {
       soundFX.playWarning();
-      setErrorMessage(
-        `Cannot add ${qty}L of "${product.name}". Only ${product.stockLiters.toFixed(1)}L available in tank.`
-      );
-      return;
+      setErrorMessage(`Only ${product.stockLiters.toFixed(1)} L of ${product.name} left in the tank.`);
+      return false;
     }
-
     soundFX.playPop();
-
-    setCart((prevCart) => {
-      const existingIndex = prevCart.findIndex((item) => item.productId === product.id);
-      if (existingIndex > -1) {
-        const updated = [...prevCart];
-        const newTotalLiters = updated[existingIndex].liters + qty;
-        if (newTotalLiters > product.stockLiters) {
-          soundFX.playWarning();
-          setErrorMessage(
-            `Total requested (${newTotalLiters}L) exceeds tank stock (${product.stockLiters}L).`
-          );
-          return prevCart;
-        }
-        const totalPrice = getProductSalePrice(product, newTotalLiters);
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          liters: Number(newTotalLiters.toFixed(2)),
-          totalPrice,
-          pricePerLiter: Number((totalPrice / newTotalLiters).toFixed(2)),
-          totalCost: Number((newTotalLiters * product.costPerLiter).toFixed(2)),
-        };
-        return updated;
-      } else {
-        const totalPrice = getProductSalePrice(product, qty);
-        return [
-          ...prevCart,
-          {
-            productId: product.id,
-            name: product.name,
-            localName: product.localName,
-            pricePerLiter: Number((totalPrice / qty).toFixed(2)),
-            costPerLiter: product.costPerLiter,
-            liters: Number(qty.toFixed(2)),
-            totalPrice,
-            totalCost: Number((qty * product.costPerLiter).toFixed(2)),
-            color: product.color,
-            scent: product.scent,
-          },
-        ];
-      }
-    });
+    setCart((prev) =>
+      prev.some((item) => item.productId === product.id)
+        ? prev.map((item) => (item.productId === product.id ? cartLine(product, newTotal) : item))
+        : [...prev, cartLine(product, qty)]
+    );
+    return true;
   };
 
-  // Toggle BYOC (Bring Your Own Container) Discount (-5 ETB)
-  const toggleByocDiscount = () => {
-    soundFX.playPop();
-    if (!byocDiscountActive) {
-      setDiscountAmount((prev) => (Number(prev) || 0) + 5);
-      setByocDiscountActive(true);
-    } else {
-      setDiscountAmount((prev) => Math.max(0, (Number(prev) || 0) - 5));
-      setByocDiscountActive(false);
-    }
-  };
-
-  // Adjust liters in cart
-  const updateCartLiters = (productId, delta) => {
+  const changeLiters = (productId, delta) => {
     setErrorMessage("");
     const product = products.find((p) => p.id === productId);
-    if (!product) return;
-
+    const item = cart.find((line) => line.productId === productId);
+    if (!product || !item) return;
+    const newLiters = Number((item.liters + delta).toFixed(2));
+    if (newLiters > product.stockLiters) {
+      soundFX.playWarning();
+      setErrorMessage(`Only ${product.stockLiters.toFixed(1)} L of ${product.name} left in the tank.`);
+      return;
+    }
     soundFX.playPop();
-
     setCart((prev) =>
-      prev
-        .map((item) => {
-          if (item.productId === productId) {
-            const newLiters = Number((item.liters + delta).toFixed(2));
-            if (newLiters <= 0) return null;
-            if (newLiters > product.stockLiters) {
-              soundFX.playWarning();
-              setErrorMessage(`Cannot exceed current stock of ${product.stockLiters}L.`);
-              return item;
-            }
-            const totalPrice = getProductSalePrice(product, newLiters);
-            return {
-              ...item,
-              liters: newLiters,
-              totalPrice,
-              pricePerLiter: Number((totalPrice / newLiters).toFixed(2)),
-              totalCost: Number((newLiters * item.costPerLiter).toFixed(2)),
-            };
-          }
-          return item;
-        })
-        .filter(Boolean)
+      newLiters <= 0
+        ? prev.filter((line) => line.productId !== productId)
+        : prev.map((line) => (line.productId === productId ? cartLine(product, newLiters) : line))
     );
   };
 
@@ -164,342 +137,312 @@ export default function POSView(props) {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   };
 
-  const clearCart = () => {
-    soundFX.playTrash();
+  const resetSale = useCallback(() => {
     setCart([]);
     setCustomerName("");
     setCustomerPhone("");
-    setCashTendered("");
-    setDiscountAmount(0);
-    setByocDiscountActive(false);
-    setSaleNotes("");
+    setPaymentMethod("Cash");
+    setCashReceived("");
+    setCreditDueDate(getDateDaysAhead(7));
+    setDiscount(0);
+    setOwnBottle(false);
+    setNote("");
     setErrorMessage("");
+    setDateMode("today");
+    setCustomDate(localDateKey());
+    setCustomTime(currentTimeStr());
+  }, []);
+
+  const toggleOwnBottle = () => {
+    setDiscount((prev) => Math.max(0, (Number(prev) || 0) + (ownBottle ? -OWN_BOTTLE_DISCOUNT : OWN_BOTTLE_DISCOUNT)));
+    setOwnBottle((value) => !value);
   };
 
-  // Calculations
-  // The own-bottle discount is already folded into discountAmount by toggleByocDiscount.
-  const {
-    grossSubtotal: subtotal,
-    finalTotal,
-    estimatedProfit,
-    totalLiters,
-  } = calculateCartTotals(cart, discountAmount);
+  const { grossSubtotal: subtotal, finalTotal, estimatedProfit, totalLiters } = calculateCartTotals(cart, discount);
   const isLoss = estimatedProfit < 0;
-  const tenderedVal = parseFloat(cashTendered) || 0;
-  const changeDue = tenderedVal > 0 ? Math.max(0, Number((tenderedVal - finalTotal).toFixed(2))) : 0;
+  const received = parseFloat(cashReceived) || 0;
+  const changeDue = received > 0 ? Math.max(0, Number((received - finalTotal).toFixed(2))) : 0;
 
-  // Compute the chosen ISO date/time for the sale record
-  const getEffectiveSaleDate = React.useCallback(() => {
-    const now = new Date();
-    if (saleDateMode === "today") {
-      return now.toISOString();
+  // Shown in the date preview; "Now" sales take the exact time at checkout.
+  const now = useNow(30_000);
+  const effectiveDate = useMemo(() => {
+    if (dateMode === "yesterday") return new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    if (dateMode === "custom" && customDate) {
+      const [year, month, day] = customDate.split("-").map(Number);
+      const [h, m] = (customTime || "").split(":").map(Number);
+      return new Date(
+        year,
+        month - 1,
+        day,
+        Number.isFinite(h) ? h : now.getHours(),
+        Number.isFinite(m) ? m : now.getMinutes()
+      );
     }
-    if (saleDateMode === "yesterday") {
-      const y = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      return y.toISOString();
-    }
-    if (saleDateMode === "custom" && customDateStr) {
-      const [year, month, day] = customDateStr.split("-").map(Number);
-      let hours = now.getHours();
-      let minutes = now.getMinutes();
-      if (customTimeStr) {
-        const [h, m] = customTimeStr.split(":").map(Number);
-        if (!isNaN(h) && !isNaN(m)) {
-          hours = h;
-          minutes = m;
-        }
-      }
-      const chosen = new Date(year, month - 1, day, hours, minutes);
-      return chosen.toISOString();
-    }
-    return now.toISOString();
-  }, [saleDateMode, customDateStr, customTimeStr]);
+    return now;
+  }, [dateMode, customDate, customTime, now]);
 
-  // Complete Checkout
-  const handleCheckout = (e) => {
-    e.preventDefault();
+  const trimmedName = customerName.trim();
+  const isCredit = paymentMethod === "Credit";
+  const creditNeedsName = isCredit && (!trimmedName || trimmedName === WALK_IN);
+  const canCheckout = cart.length > 0 && !creditNeedsName && (!isCredit || Boolean(creditDueDate));
+
+  const handleCheckout = () => {
     setErrorMessage("");
-
     if (cart.length === 0) {
       soundFX.playWarning();
-      setErrorMessage("Please select at least one soap item to checkout.");
+      setErrorMessage("Add at least one item to the order.");
+      return;
+    }
+    if (creditNeedsName) {
+      soundFX.playWarning();
+      setErrorMessage("Enter the customer's name to sell on credit.");
       return;
     }
 
     soundFX.playCheckoutChime();
-
-    const saleRecord = {
+    onCompleteSale({
       id: generateReceiptId(),
-      date: getEffectiveSaleDate(),
-      customerName: customerName.trim() || "Walk-in Customer",
+      date: (dateMode === "today" ? new Date() : effectiveDate).toISOString(),
+      customerName: trimmedName || WALK_IN,
       customerPhone: customerPhone.trim() || "N/A",
       paymentMethod,
       items: cart,
       subtotal,
-      discount: Number(discountAmount) || 0,
+      discount: Number(discount) || 0,
       total: finalTotal,
       profit: estimatedProfit,
       totalLiters,
-      cashTendered: paymentMethod === "Cash" && tenderedVal > 0 ? tenderedVal : null,
-      changeDue: paymentMethod === "Cash" && tenderedVal > 0 ? changeDue : null,
-      note: saleNotes || "Standard counter refill",
-      status: "Completed",
-    };
-
-    onCompleteSale(saleRecord);
-    clearCart();
+      cashTendered: paymentMethod === "Cash" && received > 0 ? received : null,
+      changeDue: paymentMethod === "Cash" && received > 0 ? changeDue : null,
+      note: note || (isCredit ? "Sale on credit" : "Standard counter refill"),
+      status: isCredit ? "Credit" : "Completed",
+      creditDueDate: isCredit ? creditDueDate : null,
+    });
+    resetSale();
   };
 
+  // Ctrl/⌘ + Enter completes the sale while the register is on screen.
+  const checkoutRef = useRef(handleCheckout);
+  useLayoutEffect(() => {
+    checkoutRef.current = handleCheckout;
+  });
+  useEffect(() => {
+    if (!isActive) return undefined;
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== "Enter") return;
+      if (document.querySelector("[role='dialog'], .modal-backdrop, .receipt-modal-backdrop")) return;
+      e.preventDefault();
+      checkoutRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isActive]);
+
   return (
-    <div className="pos-layout-v2 animate-fade">
-      {/* Product selection and quantity entry */}
-      <section className="pos-stations-col">
-        <div className="register-products-heading">
-          <div>
-            <h2>Choose products</h2>
-            <p>Select a container size or enter a custom quantity.</p>
+    <div className="rg-layout animate-fade">
+      {/* Products */}
+      <section className="rg-products" aria-label="Products">
+        <div className="rg-toolbar">
+          <div className="rg-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Search products"
+              value={productQuery}
+              onChange={(e) => setProductQuery(e.target.value)}
+              aria-label="Search products"
+            />
           </div>
-          <span>{products.length} {products.length === 1 ? "product" : "products"}</span>
+          <span className="rg-toolbar-count">
+            {visibleProducts.length} of {products.length} products
+          </span>
         </div>
 
-        {products.length > 0 ? (
-          <div className="stations-grid">
-            {products.map((prod) => (
-              <DispenserStation
-                key={prod.id}
-                product={prod}
-                currency={currency}
-                customLiterVal={customLiters[prod.id] || ""}
-                onCustomLiterChange={(val) => setCustomLiters({ ...customLiters, [prod.id]: val })}
-                onAddToCart={addToCart}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="register-products-empty">
-            <span className="register-empty-mark" aria-hidden="true">+</span>
-            <h3>No products in this shop yet</h3>
-            <p>Add Largo, Barikina, or your other products to begin a sale. Product prices and available stock will appear here.</p>
-            <button type="button" onClick={() => setActiveTab("inventory")}>
+        {products.length === 0 ? (
+          <div className="rg-empty ui-card">
+            <h3>No products yet</h3>
+            <p>Add your soaps with their prices and tank stock, and they will appear here ready to sell.</p>
+            <button type="button" className="ui-btn ui-btn--primary" onClick={() => setActiveTab("inventory")}>
               Add products in Inventory
             </button>
+          </div>
+        ) : visibleProducts.length === 0 ? (
+          <div className="rg-empty ui-card">
+            <h3>No products match “{productQuery}”</h3>
+            <button type="button" className="ui-btn ui-btn--secondary" onClick={() => setProductQuery("")}>
+              Clear search
+            </button>
+          </div>
+        ) : (
+          <div className="rg-grid">
+            {visibleProducts.map((product) => (
+              <ProductTile
+                key={product.id}
+                product={product}
+                currency={currency}
+                litersInOrder={litersInOrder[product.id] || 0}
+                onAdd={addToCart}
+              />
+            ))}
           </div>
         )}
       </section>
 
-      {/* Shared cart, customer details, and checkout */}
-      <section className="pos-cart-col">
-        <div className="cart-card-v2">
-          {/* Cart Header */}
-          <div className="cart-header-v2">
-            <div>
-              <h3 className="cart-title-v2">Current Sale</h3>
-              <span className="cart-subtitle-v2">
-                {cart.length} {cart.length === 1 ? "Soap item" : "Soap items"} • {totalLiters.toFixed(1)} Liters
-              </span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              {cart.length > 0 && (
-                <button type="button" className="btn-clear-cart" onClick={clearCart} title="Clear cart">
-                  Reset
-                </button>
-              )}
-            </div>
+      {/* Order */}
+      <aside className="rg-order ui-card" aria-label="Current order">
+        <div className="rg-order-head">
+          <div>
+            <h3>Current order</h3>
+            <p>
+              {cart.length} {cart.length === 1 ? "item" : "items"} · {totalLiters.toFixed(1)} L
+            </p>
           </div>
+          {cart.length > 0 && (
+            <button
+              type="button"
+              className="ui-btn ui-btn--ghost ui-btn--sm"
+              onClick={() => {
+                soundFX.playTrash();
+                resetSale();
+              }}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+              Clear
+            </button>
+          )}
+        </div>
 
-          {/* Validation Alert */}
+        <div className="rg-order-scroll">
           {errorMessage && (
-            <div className="pos-error-banner animate-pop">
+            <div className="rg-alert animate-pop" role="alert">
+              <TriangleAlert size={16} aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           )}
 
-          {/* Cart Items List */}
-          <div className="cart-items-scroll">
-            <CartItemList
-              cart={cart}
-              currency={currency}
-              onUpdateLiters={updateCartLiters}
-              onRemoveItem={removeFromCart}
-            />
-          </div>
+          <OrderItems cart={cart} currency={currency} onChangeLiters={changeLiters} onRemove={removeFromCart} />
 
-          {/* Customer & Checkout Form */}
-          <form className="cart-checkout-form" onSubmit={handleCheckout}>
-            <CustomerSection
-              customerName={customerName}
-              setCustomerName={setCustomerName}
-              customerPhone={customerPhone}
-              setCustomerPhone={setCustomerPhone}
-              recentCustomers={recentCustomers}
-            />
-
-            {/* Sale Registration Date Selector */}
-            <SaleDateSelector
-              saleDateMode={saleDateMode}
-              onSelectMode={setSaleDateMode}
-              customDateStr={customDateStr}
-              onCustomDateChange={setCustomDateStr}
-              customTimeStr={customTimeStr}
-              onCustomTimeChange={setCustomTimeStr}
-              onResetToToday={() => {
-                setSaleDateMode("today");
-                setCustomDateStr(localDateKey());
-              }}
-            />
-
-            {/* Payment Method Selector */}
-            <div className="field-group">
-              <label className="field-label">
-                <span>Payment Channel</span>
-              </label>
-              <div className="payment-grid-v2">
-                <button
-                  type="button"
-                  className={`payment-tab ${paymentMethod === "Cash" ? "tab-active tab-cash" : ""}`}
-                  onClick={() => {
-                    soundFX.playPop();
-                    setPaymentMethod("Cash");
-                  }}
-                >
-                  <span>Cash (ጥሬ)</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`payment-tab ${paymentMethod === "Telebirr" ? "tab-active tab-telebirr" : ""}`}
-                  onClick={() => {
-                    soundFX.playPop();
-                    setPaymentMethod("Telebirr");
-                  }}
-                >
-                  <span>Telebirr</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`payment-tab ${paymentMethod === "CBE Birr" ? "tab-active tab-cbe" : ""}`}
-                  onClick={() => {
-                    soundFX.playPop();
-                    setPaymentMethod("CBE Birr");
-                  }}
-                >
-                  <span>CBE Birr</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Cash Tendered & Change Due Calculator */}
-            {paymentMethod === "Cash" && (
-              <CashTenderCard
-                finalTotal={finalTotal}
-                cashTendered={cashTendered}
-                setCashTendered={setCashTendered}
-                changeDue={changeDue}
-                currency={currency}
-              />
-            )}
-
-            {/* Discount & BYOC Quick Toggle */}
-            <div className="form-double-col">
-              <div className="field-group">
-                <div className="discount-label-row">
-                  <label className="field-label">
-                    <span>Discount ({currency})</span>
-                  </label>
-                  <button
-                    type="button"
-                    className={`btn-byoc-toggle ${byocDiscountActive ? "byoc-active" : ""}`}
-                    onClick={toggleByocDiscount}
-                    title="Toggle 5 ETB Bring Your Own Bottle discount"
-                  >
-                    Own Bottle (-5)
-                  </button>
-                </div>
-                <input
-                  type="number"
-                  min="0"
-                  max={subtotal > 0 ? subtotal : undefined}
-                  step="5"
-                  className="field-input"
-                  placeholder="0"
-                  value={discountAmount || ""}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === "") {
-                      setDiscountAmount(0);
-                    } else {
-                      const num = Math.max(0, parseFloat(val) || 0);
-                      setDiscountAmount(subtotal > 0 ? Math.min(num, subtotal) : num);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.preventDefault();
-                  }}
-                />
-              </div>
-
-              <div className="field-group">
-                <label className="field-label">
-                  <span>Receipt Note</span>
-                </label>
+          <section className="rg-section">
+            <h4 className="rg-section-title">
+              Customer{isCredit && <span className="rg-required"> · required for credit</span>}
+            </h4>
+            <div className="rg-customer-fields">
+              <label className={`rg-input-icon${creditNeedsName ? " is-invalid" : ""}`}>
+                <UserRound size={16} aria-hidden="true" />
                 <input
                   type="text"
-                  className="field-input"
-                  placeholder="Optional memo..."
-                  value={saleNotes}
-                  onChange={(e) => setSaleNotes(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.preventDefault();
+                  list="rg-customers"
+                  placeholder="Walk-in customer"
+                  value={customerName === WALK_IN ? "" : customerName}
+                  aria-label="Customer name"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setCustomerName(value);
+                    const match = recentCustomers.find(([name]) => name.toLowerCase() === value.toLowerCase());
+                    if (match?.[1] && !customerPhone) setCustomerPhone(match[1]);
                   }}
                 />
-              </div>
+              </label>
+              <input
+                type="tel"
+                placeholder="Phone (optional)"
+                value={customerPhone}
+                aria-label="Customer phone"
+                onChange={(e) => setCustomerPhone(e.target.value)}
+              />
+              <datalist id="rg-customers">
+                {recentCustomers.map(([name]) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
             </div>
-
-            {/* Totals Summary Box */}
-            <div className="cart-total-box-v2">
-              <div className="total-row-v2">
-                <span>Subtotal ({totalLiters.toFixed(1)} Liters)</span>
-                <span>{subtotal.toFixed(2)} {currency}</span>
+            {recentCustomers.length > 0 && (
+              <div className="rg-chips">
+                {recentCustomers.map(([name, phone]) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={`rg-chip${customerName === name ? " is-selected" : ""}`}
+                    onClick={() => {
+                      soundFX.playPop();
+                      setCustomerName(name);
+                      setCustomerPhone(phone || "");
+                    }}
+                    title={phone || name}
+                  >
+                    {name}
+                  </button>
+                ))}
               </div>
+            )}
+          </section>
 
-              {Number(discountAmount) > 0 && (
-                <div className="total-row-v2 text-emerald">
-                  <span>Discount Given {byocDiscountActive && "(Own Bottle)"}</span>
-                  <span>-{Number(discountAmount).toFixed(2)} {currency}</span>
-                </div>
-              )}
+          <PaymentSection
+            method={paymentMethod}
+            onMethodChange={setPaymentMethod}
+            total={finalTotal}
+            currency={currency}
+            cashReceived={cashReceived}
+            onCashReceivedChange={setCashReceived}
+            dueDate={creditDueDate}
+            onDueDateChange={setCreditDueDate}
+          />
 
-              <div className="total-grand-row-v2">
-                <span className="grand-label">TOTAL PAYABLE</span>
-                <span className="grand-number">
-                  {finalTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                  <span className="grand-cur"> {currency}</span>
-                </span>
-              </div>
-
-              <div className={`margin-indicator-v2${isLoss ? " is-loss" : ""}`}>
-                <span>{isLoss ? "Loss (below cost):" : "Gross Margin:"}</span>
-                <strong className={isLoss ? "profit-loss" : "text-emerald"}>
-                  {formatSignedAmount(estimatedProfit)} {currency}
-                </strong>
-              </div>
-            </div>
-
-            {/* Checkout Action Button */}
-            <button
-              type="submit"
-              disabled={cart.length === 0}
-              className={`btn-checkout-v2 ${cart.length > 0 ? "btn-checkout-active" : ""}`}
-            >
-              <span>
-                Complete Sale & Print Receipt • {finalTotal.toFixed(2)} {currency}
-              </span>
-            </button>
-          </form>
+          <SaleOptions
+            currency={currency}
+            calendarSystem={config.calendarSystem}
+            subtotal={subtotal}
+            discount={Number(discount) || 0}
+            onDiscountChange={setDiscount}
+            ownBottle={ownBottle}
+            onOwnBottleToggle={toggleOwnBottle}
+            note={note}
+            onNoteChange={setNote}
+            dateMode={dateMode}
+            onDateModeChange={setDateMode}
+            customDate={customDate}
+            onCustomDateChange={setCustomDate}
+            customTime={customTime}
+            onCustomTimeChange={setCustomTime}
+            effectiveDate={effectiveDate}
+          />
         </div>
-      </section>
 
+        <div className="rg-checkout">
+          <dl className="rg-totals">
+            <div>
+              <dt>Subtotal</dt>
+              <dd>{money(subtotal)}</dd>
+            </div>
+            {Number(discount) > 0 && (
+              <div className="rg-totals-discount">
+                <dt>Discount{ownBottle ? " (own bottle)" : ""}</dt>
+                <dd>−{money(Number(discount))}</dd>
+              </div>
+            )}
+            <div className={isLoss ? "rg-totals-loss" : "rg-totals-margin"}>
+              <dt>{isLoss ? "Loss (below cost)" : "Profit"}</dt>
+              <dd>{formatSignedAmount(estimatedProfit)}</dd>
+            </div>
+          </dl>
+          <div className="rg-grand">
+            <span>Total</span>
+            <strong>
+              {money(finalTotal)} <small>{currency}</small>
+            </strong>
+          </div>
+          <button
+            type="button"
+            className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block rg-complete"
+            disabled={!canCheckout}
+            onClick={handleCheckout}
+            title="Complete sale (Ctrl + Enter)"
+          >
+            {isCredit ? "Record credit sale" : "Complete sale"}
+            <span className="rg-complete-kbd" aria-hidden="true">Ctrl ↵</span>
+          </button>
+        </div>
+      </aside>
     </div>
   );
 }

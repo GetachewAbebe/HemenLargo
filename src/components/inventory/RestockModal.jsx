@@ -1,6 +1,12 @@
 import React from "react";
+import { Droplets } from "lucide-react";
 import Modal from "../common/Modal";
 import { blendCostPerLiter } from "../../services/inventoryService";
+
+const QUICK_LITERS = [50, 100, 200, 400];
+
+const fmt = (value, digits = 2) =>
+  (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export default function RestockModal({
   isOpen,
@@ -15,78 +21,102 @@ export default function RestockModal({
 }) {
   if (!product) return null;
 
+  const stock = Number(product.stockLiters) || 0;
+  const added = parseFloat(restockLiters) || 0;
+  const batchCost = parseFloat(restockCost);
+  const hasCost = restockCost !== "" && Number.isFinite(batchCost);
+  const newCost = hasCost ? blendCostPerLiter(stock, product.costPerLiter, added, batchCost) : Number(product.costPerLiter) || 0;
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Restock Bulk Liters"
-      subtitle={`Add freshly mixed bulk batch to ${product.name}`}
+      icon={Droplets}
+      tone={product.color || "var(--primary)"}
+      title={`Refill ${product.name}`}
+      subtitle="Add a freshly mixed or purchased batch to the tank."
       maxWidth="480px"
     >
       <form onSubmit={onSubmit} className="modal-form">
-        <div className="current-tank-banner">
+        <div className="modal-summary">
           <div>
-            <span className="banner-sub">Current Tank Volume</span>
-            <strong className="banner-val">{product.stockLiters.toFixed(1)} Liters</strong>
+            <span>In tank now</span>
+            <strong>{fmt(stock, 1)} L</strong>
           </div>
           <div>
-            <span className="banner-sub">Current Cost/L</span>
-            <strong className="banner-val">
-              {product.costPerLiter} {currency}
+            <span>Current cost / L</span>
+            <strong>
+              {fmt(product.costPerLiter)} {currency}
             </strong>
           </div>
         </div>
 
         <div className="form-group">
-          <label className="form-label">Liters to Add (L) *</label>
+          <label className="form-label" htmlFor="restock-liters">
+            Liters to add
+          </label>
           <input
+            id="restock-liters"
             type="number"
             step="0.5"
             min="0.5"
             required
-            placeholder="Enter liters brewed or purchased..."
+            autoFocus
+            placeholder="e.g. 200"
             className="form-input"
             value={restockLiters}
             onChange={(e) => setRestockLiters(e.target.value)}
           />
+          <div className="chip-row">
+            {QUICK_LITERS.map((liters) => (
+              <button
+                key={liters}
+                type="button"
+                className={`chip${added === liters ? " is-selected" : ""}`}
+                onClick={() => setRestockLiters(String(liters))}
+              >
+                {liters} L
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="form-group">
-          <label className="form-label">Batch Cost per Liter ({currency})</label>
+          <label className="form-label" htmlFor="restock-cost">
+            Batch cost per liter ({currency})
+          </label>
           <input
+            id="restock-cost"
             type="number"
-            step="0.5"
+            step="0.01"
+            min="0"
             required
             className="form-input"
             value={restockCost}
             onChange={(e) => setRestockCost(e.target.value)}
           />
           <span className="input-hint">
-            Total batch investment:{" "}
-            {((parseFloat(restockLiters) || 0) * (parseFloat(restockCost) || 0)).toFixed(2)}{" "}
-            {currency}
+            Batch total: <strong>{fmt(added * (hasCost ? batchCost : 0))} {currency}</strong>
           </span>
-          {restockCost !== "" && parseFloat(restockLiters) > 0 && (
-            <span className="input-hint">
-              New average cost/L (old stock + this batch):{" "}
-              <strong>
-                {blendCostPerLiter(product.stockLiters, product.costPerLiter, parseFloat(restockLiters), parseFloat(restockCost)).toFixed(2)}{" "}
-                {currency}
-              </strong>
-            </span>
-          )}
         </div>
 
+        {added > 0 && (
+          <div className="modal-result">
+            <span>
+              New level <strong>{fmt(stock + added, 1)} L</strong>
+            </span>
+            <span>
+              Average cost <strong>{fmt(newCost)}</strong> / L
+            </span>
+          </div>
+        )}
+
         <div className="modal-actions">
-          <button
-            type="button"
-            className="btn-modal-cancel"
-            onClick={onClose}
-          >
+          <button type="button" className="btn-modal-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn-modal-submit">
-            <span>Confirm Tank Refill</span>
+          <button type="submit" className="btn-modal-submit" disabled={added <= 0}>
+            Add {added > 0 ? `${fmt(added, 1)} L` : "to tank"}
           </button>
         </div>
       </form>

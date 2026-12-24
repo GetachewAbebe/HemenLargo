@@ -1,410 +1,335 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import { Download, ReceiptText, Search, Trash2 } from "lucide-react";
 import { soundFX } from "../utils/audio";
-import {
-  formatEthiopianDate,
-  formatEthiopianTime,
-  isSameEthiopianDay,
-  isSameEthiopianMonth,
-  getEthiopianToday,
-} from "../utils/ethiopianDate";
-import { localDateKey, formatSignedAmount } from "../services/formatters";
+import { formatEthiopianDate, isSameEthiopianDay, isSameEthiopianMonth } from "../utils/ethiopianDate";
+import { formatShopDate, formatShopTime, formatSignedAmount, localDateKey } from "../services/formatters";
 import { useNow } from "../hooks/useNow";
 
-export default function SalesView({
-  sales,
-  _config = {},
-  currency = "ETB",
-  onSelectReceipt,
-  onVoidSale,
-  onNavigateToRegister,
-}) {
-  const [searchQuery, setSearchQuery] = useState("");
+const PAGE_SIZE = 60;
+
+const DATE_FILTERS = [
+  ["all", "All time"],
+  ["today", "Today"],
+  ["week", "Last 7 days"],
+  ["month", "This month"],
+];
+
+const PAYMENT_FILTERS = ["all", "Cash", "Telebirr", "CBE Birr", "Credit"];
+
+const PAYMENT_BADGE = {
+  Cash: "ui-badge--emerald",
+  Telebirr: "ui-badge--blue",
+  "CBE Birr": "ui-badge--teal",
+  Credit: "ui-badge--rose",
+};
+
+const money = (value) =>
+  (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const saleLiters = (sale) => sale.items?.reduce((sum, item) => sum + (Number(item.liters) || 0), 0) || 0;
+
+const sameDay = (date, now, calendarSystem) =>
+  calendarSystem === "gregorian" ? localDateKey(date) === localDateKey(now) : isSameEthiopianDay(date, now);
+
+const sameMonth = (date, now, calendarSystem) => {
+  if (calendarSystem !== "gregorian") return isSameEthiopianMonth(date, now);
+  const d = new Date(date);
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+};
+
+const csvCell = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+export default function SalesView({ sales, calendarSystem = "ethiopian", currency = "ETB", onSelectReceipt, onVoidSale }) {
+  const [query, setQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const now = useNow();
 
-  const referenceNow = useNow();
-  const currentEth = useMemo(() => getEthiopianToday(), []);
-
-  // Filter sales list based on selected date range, payment, and search keywords
-  const filteredSales = useMemo(() => {
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return sales
       .filter((sale) => {
-        // 1. Text Search Filter
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchesId = sale.id?.toLowerCase().includes(q);
-          const matchesCustomer = sale.customerName?.toLowerCase().includes(q);
-          const matchesPhone = sale.customerPhone?.toLowerCase().includes(q);
-          const matchesItem = sale.items?.some(
-            (i) =>
-              i.name?.toLowerCase().includes(q) ||
-              (i.localName && i.localName.toLowerCase().includes(q))
-          );
-          if (!matchesId && !matchesCustomer && !matchesPhone && !matchesItem) {
-            return false;
-          }
+        if (q) {
+          const haystack = [
+            sale.id,
+            sale.customerName,
+            sale.customerPhone,
+            ...(sale.items || []).map((item) => item.name),
+          ];
+          if (!haystack.some((field) => field?.toLowerCase().includes(q))) return false;
         }
-
-        // 2. Payment Method Filter
-        if (paymentFilter !== "all" && sale.paymentMethod !== paymentFilter) {
-          return false;
-        }
-
-        // 3. Ethiopian Calendar Date Filter
-        if (dateFilter === "today") {
-          return isSameEthiopianDay(sale.date, referenceNow);
-        }
+        if (paymentFilter !== "all" && sale.paymentMethod !== paymentFilter) return false;
+        if (dateFilter === "today") return sameDay(sale.date, now, calendarSystem);
         if (dateFilter === "week") {
-          const diffDays =
-            (referenceNow.getTime() - new Date(sale.date).getTime()) / (1000 * 3600 * 24);
-          return diffDays >= 0 && diffDays <= 7;
+          const days = (now.getTime() - new Date(sale.date).getTime()) / 864e5;
+          return days >= 0 && days <= 7;
         }
-        if (dateFilter === "month") {
-          return isSameEthiopianMonth(sale.date, referenceNow);
-        }
-
+        if (dateFilter === "month") return sameMonth(sale.date, now, calendarSystem);
         return true;
       })
       .sort((a, b) => new Date(b.date) - new Date(a.date));
-  }, [sales, searchQuery, dateFilter, paymentFilter, referenceNow]);
+  }, [sales, query, dateFilter, paymentFilter, now, calendarSystem]);
 
-  // Cumulative Totals
-  const totalRevenue = useMemo(() => {
-    return filteredSales.reduce((acc, sale) => acc + (sale.total || 0), 0);
-  }, [filteredSales]);
+  const totals = useMemo(() => {
+    const revenue = filtered.reduce((sum, sale) => sum + (sale.total || 0), 0);
+    const profit = filtered.reduce((sum, sale) => sum + (sale.profit || 0), 0);
+    const liters = filtered.reduce((sum, sale) => sum + saleLiters(sale), 0);
+    return { revenue, profit, liters, average: filtered.length ? revenue / filtered.length : 0 };
+  }, [filtered]);
 
-  const totalProfit = useMemo(() => {
-    return filteredSales.reduce((acc, sale) => acc + (sale.profit || 0), 0);
-  }, [filteredSales]);
+  // Group the visible rows by day, with a running total per day.
+  const groups = useMemo(() => {
+    const result = [];
+    for (const sale of filtered.slice(0, visibleCount)) {
+      const key = localDateKey(sale.date);
+      let group = result[result.length - 1];
+      if (!group || group.key !== key) {
+        group = { key, date: sale.date, sales: [], total: 0 };
+        result.push(group);
+      }
+      group.sales.push(sale);
+      group.total += sale.total || 0;
+    }
+    return result;
+  }, [filtered, visibleCount]);
 
-  const totalLitersDispensed = useMemo(() => {
-    return filteredSales.reduce((acc, sale) => {
-      const itemsLiters = sale.items?.reduce((sum, item) => sum + (item.liters || 0), 0) || 0;
-      return acc + itemsLiters;
-    }, 0);
-  }, [filteredSales]);
-
-  // Export Sales to CSV
-  const handleExportCSV = () => {
-    if (filteredSales.length === 0) return;
-
-    soundFX.playPop();
-    const headers = [
-      "Receipt ID",
-      "Date (Gregorian)",
-      "Date (Ethiopian)",
-      "Customer",
-      "Phone",
-      "Payment Method",
-      "Items Breakdown",
-      "Total Liters",
-      "Subtotal",
-      "Discount",
-      "Total Paid",
-      "Gross Profit",
-    ];
-
-    const rows = filteredSales.map((s) => {
-      const ethDate = formatEthiopianDate(s.date, "medium");
-      const gregDate = new Date(s.date).toLocaleString();
-      const itemsDesc = s.items?.map((i) => `${i.liters}L ${i.name}`).join(" + ") || "";
-      const litersSum = s.items?.reduce((sum, i) => sum + (i.liters || 0), 0) || 0;
-
-      return [
-        `"${s.id}"`,
-        `"${gregDate}"`,
-        `"${ethDate}"`,
-        `"${(s.customerName || "Walk-in").replace(/"/g, '""')}"`,
-        `"${s.customerPhone || ""}"`,
-        `"${s.paymentMethod}"`,
-        `"${itemsDesc.replace(/"/g, '""')}"`,
-        litersSum.toFixed(2),
-        (s.subtotal || s.total).toFixed(2),
-        (s.discount || 0).toFixed(2),
-        s.total.toFixed(2),
-        (s.profit || 0).toFixed(2),
-      ].join(",");
-    });
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
-      `sukie_sales_${localDateKey()}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const filtersActive = query || dateFilter !== "all" || paymentFilter !== "all";
+  const resetFilters = () => {
+    setQuery("");
+    setDateFilter("all");
+    setPaymentFilter("all");
+    setVisibleCount(PAGE_SIZE);
   };
 
+  const exportCsv = () => {
+    if (!filtered.length) return;
+    soundFX.playPop();
+    const header = ["Receipt", "Date", "Ethiopian date", "Customer", "Phone", "Payment", "Items", "Liters", "Subtotal", "Discount", "Total", "Profit"];
+    const rows = filtered.map((sale) =>
+      [
+        csvCell(sale.id),
+        csvCell(new Date(sale.date).toLocaleString("en-US")),
+        csvCell(formatEthiopianDate(sale.date, "latinShort")),
+        csvCell(sale.customerName || "Walk-in Customer"),
+        csvCell(sale.customerPhone === "N/A" ? "" : sale.customerPhone),
+        csvCell(sale.paymentMethod),
+        csvCell(sale.items?.map((item) => `${item.liters} L ${item.name}`).join(" + ")),
+        saleLiters(sale).toFixed(2),
+        (sale.subtotal ?? sale.total).toFixed(2),
+        (sale.discount || 0).toFixed(2),
+        sale.total.toFixed(2),
+        (sale.profit || 0).toFixed(2),
+      ].join(",")
+    );
+    const blob = new Blob([[header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `sukie_sales_${localDateKey()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const stats = [
+    { label: "Revenue", value: `${money(totals.revenue)}`, unit: currency, sub: `${filtered.length} ${filtered.length === 1 ? "sale" : "sales"}` },
+    {
+      label: "Gross profit",
+      value: formatSignedAmount(totals.profit),
+      unit: currency,
+      sub: totals.revenue > 0 ? `${((totals.profit / totals.revenue) * 100).toFixed(1)}% margin` : "No sales",
+      tone: totals.profit < 0 ? "loss" : "profit",
+    },
+    { label: "Liters sold", value: totals.liters.toFixed(1), unit: "L", sub: "Across all products" },
+    { label: "Average sale", value: money(totals.average), unit: currency, sub: "Per receipt" },
+  ];
+
   return (
-    <div className="view-content-wrapper animate-fade">
-      {/* Top 4 KPI Metric Summary Cards */}
-      <div className="metrics-grid">
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">Sales Revenue</span>
+    <div className="sh-history">
+      <div className="sh-stats">
+        {stats.map((stat) => (
+          <div key={stat.label} className="sh-stat ui-card">
+            <span className="sh-stat-label">{stat.label}</span>
+            <strong className={`sh-stat-value${stat.tone ? ` is-${stat.tone}` : ""}`}>
+              {stat.value} <small>{stat.unit}</small>
+            </strong>
+            <span className="sh-stat-sub">{stat.sub}</span>
           </div>
-          <div className="metric-value">
-            {totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
-            <span className="metric-unit">{currency}</span>
-          </div>
-          <span className="metric-sub">{filteredSales.length} Transactions</span>
-        </div>
-
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">Gross Profit</span>
-          </div>
-          <div className="metric-value text-emerald">
-            {totalProfit.toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
-            <span className="metric-unit">{currency}</span>
-          </div>
-          <span className="metric-sub">
-            {totalRevenue > 0
-              ? `${((totalProfit / totalRevenue) * 100).toFixed(1)}% gross margin`
-              : "0% margin"}
-          </span>
-        </div>
-
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">Total Liters Dispensed</span>
-          </div>
-          <div className="metric-value">
-            {totalLitersDispensed.toFixed(1)} <span className="metric-unit">Liters</span>
-          </div>
-          <span className="metric-sub">Across all soap varieties sold</span>
-        </div>
-
-        <div className="metric-card">
-          <div className="metric-header">
-            <span className="metric-title">Average Order Value</span>
-          </div>
-          <div className="metric-value">
-            {filteredSales.length > 0
-              ? (totalRevenue / filteredSales.length).toFixed(2)
-              : "0.00"}{" "}
-            <span className="metric-unit">{currency}</span>
-          </div>
-          <span className="metric-sub">Per customer receipt</span>
-        </div>
+        ))}
       </div>
 
-      {/* Filter and Search Controls */}
-      <div className="inventory-controls-bar">
-        <div className="inventory-search-wrap">
+      <div className="sh-toolbar">
+        <div className="rg-search sh-search">
+          <Search size={17} aria-hidden="true" />
           <input
-            type="text"
-            className="inventory-search-input"
-            placeholder="Search by receipt #, customer, phone, soap..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            type="search"
+            placeholder="Search receipt, customer, phone or product"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            aria-label="Search sales"
           />
         </div>
-
-        {/* Date Filter Buttons */}
-        <div className="filter-pill-group">
-          <button
-            className={`filter-btn-pill ${dateFilter === "all" ? "active" : ""}`}
-            onClick={() => setDateFilter("all")}
-          >
-            ሁሉንም (All)
-          </button>
-          <button
-            className={`filter-btn-pill ${dateFilter === "today" ? "active" : ""}`}
-            onClick={() => setDateFilter("today")}
-          >
-            ዛሬ (Today)
-          </button>
-          <button
-            className={`filter-btn-pill ${dateFilter === "week" ? "active" : ""}`}
-            onClick={() => setDateFilter("week")}
-          >
-            7 ቀናት (Week)
-          </button>
-          <button
-            className={`filter-btn-pill ${dateFilter === "month" ? "active" : ""}`}
-            onClick={() => setDateFilter("month")}
-            title={`Sales during Ethiopian month of ${currentEth?.monthNameAm || "Month"}`}
-          >
-            የዚህ ወር ({currentEth?.monthNameAm || "Month"})
-          </button>
+        <div className="rg-segment" role="radiogroup" aria-label="Date range">
+          {DATE_FILTERS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={dateFilter === id}
+              className={dateFilter === id ? "is-selected" : ""}
+              onClick={() => {
+                setDateFilter(id);
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-
-        {/* Payment Filter */}
-        <div className="category-select-wrap">
-          <select
-            className="filter-select"
-            value={paymentFilter}
-            onChange={(e) => setPaymentFilter(e.target.value)}
-          >
-            <option value="all">All Payment Methods (ሁሉንም)</option>
-            <option value="Cash">Cash Only (ጥሬ ገንዘብ)</option>
-            <option value="Telebirr">Telebirr Only (ቴሌብር)</option>
-            <option value="CBE Birr">CBE Birr Only (ሲቢኢ ብር)</option>
-          </select>
-        </div>
-
-        <button className="btn-secondary" onClick={handleExportCSV} title="Export CSV Spreadsheet">
-          <span>Export CSV</span>
+        <select
+          className="sh-select"
+          value={paymentFilter}
+          onChange={(e) => {
+            setPaymentFilter(e.target.value);
+            setVisibleCount(PAGE_SIZE);
+          }}
+          aria-label="Payment method"
+        >
+          {PAYMENT_FILTERS.map((method) => (
+            <option key={method} value={method}>
+              {method === "all" ? "All payments" : method}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="ui-btn ui-btn--secondary" onClick={exportCsv} disabled={!filtered.length}>
+          <Download size={16} aria-hidden="true" />
+          Export CSV
         </button>
-
-        {onNavigateToRegister && (
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={onNavigateToRegister}
-            title="Open POS Register to record new sale"
-          >
-            <span>+ New Sale (አዲስ ሽያጭ)</span>
-          </button>
-        )}
       </div>
 
-      {/* Transactions Table */}
-      <div className="table-card">
-        <div className="table-responsive">
-          <table className="data-table">
+      <div className="sh-table-card ui-card">
+        {filtered.length === 0 ? (
+          <div className="sh-empty">
+            <ReceiptText size={28} aria-hidden="true" />
+            <strong>{sales.length === 0 ? "No sales yet" : "No sales match these filters"}</strong>
+            <p>{sales.length === 0 ? "Completed sales will appear here." : "Try another date range or search."}</p>
+            {filtersActive && (
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={resetFilters}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <table className="sh-table">
             <thead>
               <tr>
-                <th>Receipt #</th>
-                <th>Date & Time</th>
+                <th>Time</th>
                 <th>Customer</th>
-                <th>Items & Liters</th>
+                <th>Items</th>
                 <th>Payment</th>
-                <th>Total Amount</th>
-                <th>Profit</th>
-                <th>Action</th>
+                <th className="num">Total</th>
+                <th className="num">Profit</th>
+                <th aria-label="Actions" />
               </tr>
             </thead>
-            <tbody>
-              {filteredSales.length === 0 ? (
-                <tr>
-                  <td colSpan="8" className="table-empty-cell">
-                    <div className="empty-state-container">
-                      <strong>No sales records found matching your filters</strong>
-                      <p>Try adjusting your search keyword or switching between time ranges.</p>
-                      {(dateFilter !== "all" || paymentFilter !== "all" || searchQuery) && (
+            {groups.map((group) => (
+              <tbody key={group.key}>
+                <tr className="sh-day">
+                  <th colSpan={4} scope="rowgroup">
+                    {sameDay(group.date, now, calendarSystem) ? "Today · " : ""}
+                    {formatShopDate(group.date, calendarSystem)}
+                    <span className="sh-day-count">
+                      {group.sales.length} {group.sales.length === 1 ? "sale" : "sales"}
+                    </span>
+                  </th>
+                  <th className="num" colSpan={1}>
+                    {money(group.total)}
+                  </th>
+                  <th colSpan={2} />
+                </tr>
+                {group.sales.map((sale) => {
+                  const profit = sale.profit || 0;
+                  const hasPhone = sale.customerPhone && sale.customerPhone !== "N/A";
+                  return (
+                    <tr key={sale.id} className="sh-row" onClick={() => onSelectReceipt(sale)}>
+                      <td className="sh-time">
+                        {formatShopTime(sale.date)}
+                        <span className="sh-receipt-id" title={sale.id}>
+                          {sale.id.slice(0, 17)}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="sh-customer">{sale.customerName || "Walk-in Customer"}</span>
+                        {hasPhone && <span className="sh-sub">{sale.customerPhone}</span>}
+                      </td>
+                      <td>
+                        <span className="sh-items">
+                          {sale.items?.map((item) => (
+                            <span key={item.productId} className="sh-item">
+                              <i style={{ background: item.color || "#0d9488" }} aria-hidden="true" />
+                              {item.liters} L {item.name}
+                            </span>
+                          ))}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`ui-badge ${PAYMENT_BADGE[sale.paymentMethod] || ""}`}>{sale.paymentMethod}</span>
+                      </td>
+                      <td className="num sh-total">{money(sale.total)}</td>
+                      <td className={`num ${profit < 0 ? "profit-loss" : "sh-profit"}`}>{formatSignedAmount(profit)}</td>
+                      <td className="sh-actions" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
-                          className="btn-secondary btn-sm"
-                          onClick={() => {
-                            setDateFilter("all");
-                            setPaymentFilter("all");
-                            setSearchQuery("");
-                          }}
+                          className="ui-btn ui-btn--ghost ui-btn--sm"
+                          onClick={() => onSelectReceipt(sale)}
+                          title="View or print receipt"
                         >
-                          Clear Active Filters
+                          <ReceiptText size={15} aria-hidden="true" />
+                          Receipt
                         </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredSales.map((sale) => {
-                  const saleLiters = sale.items?.reduce((acc, i) => acc + (i.liters || 0), 0) || 0;
-                  const isCredit = sale.paymentMethod === "Credit";
-
-                  return (
-                    <tr key={sale.id}>
-                      <td>
-                        <strong className="receipt-code">{sale.id}</strong>
-                      </td>
-                      <td>
-                        <div className="date-time-cell">
-                          <span className="font-semibold text-teal-800">
-                            {formatEthiopianDate(sale.date, "medium")}
-                          </span>
-                          <span className="time-sub">
-                            {formatEthiopianTime(sale.date, false)}
-                            <span className="greg-inline-hint">
-                              {" "}• {new Date(sale.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                            </span>
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="customer-cell">
-                          <strong className="customer-name">{sale.customerName || "Walk-in Customer"}</strong>
-                          {sale.customerPhone && sale.customerPhone !== "N/A" && (
-                            <span className="customer-phone">{sale.customerPhone}</span>
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="items-summary-cell">
-                          <span className="liters-highlight-tag">
-                            {saleLiters.toFixed(1)} L Total
-                          </span>
-                          <span className="items-breakdown-sub">
-                            {sale.items?.map((i) => `${i.liters}L ${i.name}`).join(", ")}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <span
-                          className={`badge-pill ${
-                            isCredit
-                              ? "badge-danger"
-                              : sale.paymentMethod === "Telebirr"
-                              ? "badge-telebirr"
-                              : sale.paymentMethod === "CBE Birr"
-                              ? "badge-cbe"
-                              : "badge-cash"
-                          }`}
-                        >
-                          {sale.paymentMethod}
-                        </span>
-                      </td>
-                      <td>
-                        <strong className="price-tag-main">
-                          {sale.total.toFixed(2)} {currency}
-                        </strong>
-                      </td>
-                      <td>
-                        <span className={`${(sale.profit || 0) < 0 ? "profit-loss" : "text-emerald"} font-semibold`}>
-                          {formatSignedAmount(sale.profit)} {currency}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="table-actions-group">
+                        {onVoidSale && (
                           <button
-                            className="btn-view-receipt"
-                            onClick={() => onSelectReceipt(sale)}
-                            title="View / Print Receipt"
+                            type="button"
+                            className="ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon sh-void"
+                            title="Void sale and return the soap to the tanks"
+                            onClick={() => {
+                              if (window.confirm(`Void sale ${sale.id}? The liters sold go back into the tanks.`)) {
+                                soundFX.playTrash();
+                                onVoidSale(sale);
+                              }
+                            }}
                           >
-                            <span>Receipt</span>
+                            <Trash2 size={15} aria-hidden="true" />
+                            <span className="sr-only">Void sale</span>
                           </button>
-                          {onVoidSale && (
-                            <button
-                              className="btn-action-icon delete-btn"
-                              title="Void Sale (Return stock to tank)"
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `Void transaction ${sale.id}? Dispensed soap volume will be returned to inventory tanks.`
-                                  )
-                                ) {
-                                  soundFX.playTrash();
-                                  onVoidSale(sale);
-                                }
-                              }}
-                            >
-                              <span>×</span>
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
+                })}
+              </tbody>
+            ))}
           </table>
-        </div>
+        )}
+        {filtered.length > visibleCount && (
+          <div className="sh-more">
+            <span>
+              Showing {visibleCount} of {filtered.length} sales
+            </span>
+            <button
+              type="button"
+              className="ui-btn ui-btn--secondary ui-btn--sm"
+              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+            >
+              Show more
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

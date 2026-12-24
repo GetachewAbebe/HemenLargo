@@ -1,9 +1,9 @@
-import React, { useState, useRef, useEffect, lazy, Suspense } from "react";
-import Header from "./components/Header";
+import React, { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
+import Sidebar from "./components/shell/Sidebar";
+import TopBar from "./components/shell/TopBar";
 import InventoryView from "./components/InventoryView";
 import DashboardView from "./components/DashboardView";
 import ReceiptModal from "./components/ReceiptModal";
-import Footer from "./components/Footer";
 import AuthScreen from "./components/auth/AuthScreen";
 import SetNewPasswordScreen from "./components/auth/SetNewPasswordScreen";
 import ProfileModal from "./components/profile/ProfileModal";
@@ -66,7 +66,6 @@ function AppContent() {
     setActiveTab,
     config,
     sales,
-    products,
     expenses,
     toast,
     activeReceipt,
@@ -87,7 +86,13 @@ function AppContent() {
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
-  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState(null); // null | "profile" | "settings"
+  // Each "New sale" request bumps this so the Sales screen shows its register.
+  const [newSaleRequest, setNewSaleRequest] = useState(0);
+  const startNewSale = useCallback(() => {
+    setActiveTab("sales");
+    setNewSaleRequest((count) => count + 1);
+  }, [setActiveTab]);
   const [passwordRecovery, setPasswordRecovery] = useState(isPasswordRecoveryPending);
   const activationTasks = useRef(new Map());
 
@@ -215,25 +220,21 @@ function AppContent() {
       {/* Toast Notification */}
       <Toast toast={toast} />
 
-      {/* Primary navigation and cashier profile */}
-      <Header
-        config={config}
-        sales={sales}
-        products={products}
+      <Sidebar
         currentUser={currentUser}
-        onOpenProfile={() => setShowProfileModal(true)}
-        onOpenQuickSale={() => setActiveTab("sales")}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        onOpenProfile={() => setProfileModalTab("profile")}
+        onOpenSettings={() => setProfileModalTab("settings")}
+        onNewSale={startNewSale}
       />
 
-      {/* Main Full-Width Content Viewport */}
       <div className="app-body-layout">
+        <TopBar userName={currentUser?.fullName || config.ownerName} onNewSale={startNewSale} />
         <main className="app-main-viewport">
           <Suspense fallback={<ViewLoader />}>
             {activeTab === "dashboard" && <DashboardView />}
             {(activeTab === "sales" || activeTab === "pos") && (
               <SalesHubView
+                newSaleRequest={newSaleRequest}
                 sales={sales}
                 config={config}
                 currency={config.currency}
@@ -256,12 +257,10 @@ function AppContent() {
         </main>
       </div>
 
-      {/* State-of-the-Art Executive Footer */}
-      <Footer config={{ ...config, ownerName: currentUser?.fullName || config.ownerName }} />
-
       {/* Cashier Profile & Store Settings Modal */}
-      {showProfileModal && (
+      {profileModalTab && (
         <ProfileModal
+          initialTab={profileModalTab}
           currentUser={currentUser}
           config={config}
           onUpdateUser={(updated) => {
@@ -272,13 +271,13 @@ function AppContent() {
           onLogout={async () => {
             try {
               await logoutUser();
-              setShowProfileModal(false);
+              setProfileModalTab(null);
             } catch (error) {
               console.error("Could not sign out:", error);
               showToast(`Could not sign out: ${error.message}`, "warning");
             }
           }}
-          onClose={() => setShowProfileModal(false)}
+          onClose={() => setProfileModalTab(null)}
           onSaveConfig={handleSaveConfig}
           onResetDefaults={handleResetDefaults}
           onClearTransactionsOnly={handleClearTransactionsOnly}

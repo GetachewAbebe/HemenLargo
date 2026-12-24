@@ -1,11 +1,10 @@
 import React, { useState, useMemo } from "react";
+import { PackagePlus, Search } from "lucide-react";
 import { useApp } from "../context";
-import InventoryStats from "./inventory/InventoryStats";
-import ProductTable from "./inventory/ProductTable";
+import ProductCard from "./inventory/ProductCard";
 import RestockModal from "./inventory/RestockModal";
 import AddProductModal from "./inventory/AddProductModal";
 import EditProductModal from "./inventory/EditProductModal";
-import SearchBar from "./common/SearchBar";
 import { calculateInventoryMetrics } from "../services/inventoryService";
 import { createRecordId } from "../utils/ids";
 
@@ -142,59 +141,103 @@ export default function InventoryView(props) {
     });
   };
 
+  const handleDelete = (product) => {
+    if (window.confirm(`Delete "${product.name}"? Its sales history is kept.`)) {
+      onDeleteProduct(product.id);
+    }
+  };
+
+  const money = (value) =>
+    (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+  const stats = [
+    { label: "Liquid in tanks", value: totalLitersInStock.toLocaleString("en-US"), unit: "L", sub: `${products.length} products` },
+    { label: "Stock value at cost", value: money(totalStockCostValue), unit: currency, sub: "What the stock cost you" },
+    { label: "Stock value at retail", value: money(totalPotentialRetail), unit: currency, sub: "If every liter sells", tone: "profit" },
+    {
+      label: "Tanks to refill",
+      value: lowStockCount,
+      unit: lowStockCount === 1 ? "tank" : "tanks",
+      sub: lowStockCount > 0 ? "At or below their alert level" : "All tanks are above alert level",
+      tone: lowStockCount > 0 ? "loss" : undefined,
+    },
+  ];
+
   return (
-    <div className="view-content-wrapper animate-fade">
-      {/* 4 Top Metric Cards */}
-      <InventoryStats
-        totalLitersInStock={totalLitersInStock}
-        totalStockCostValue={totalStockCostValue}
-        totalPotentialRetail={totalPotentialRetail}
-        lowStockCount={lowStockCount}
-        currency={currency}
-      />
-
-      {/* Action Controls & Filters */}
-      <div className="inventory-controls-bar">
-        <SearchBar
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search soaps by name, scent..."
-          className="inventory-search-wrap"
-        />
-
-        <div className="category-select-wrap">
-          <select
-            className="filter-select"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-          >
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c === "All" ? "All Soap Categories" : c}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="inventory-actions-right">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setIsAddModalOpen(true)}
-          >
-            <span>+ Add Soap Variety</span>
-          </button>
-        </div>
+    <div className="pg-page animate-fade">
+      <div className="sh-stats">
+        {stats.map((stat) => (
+          <div key={stat.label} className="sh-stat ui-card">
+            <span className="sh-stat-label">{stat.label}</span>
+            <strong className={`sh-stat-value${stat.tone ? ` is-${stat.tone}` : ""}`}>
+              {stat.value} <small>{stat.unit}</small>
+            </strong>
+            <span className="sh-stat-sub">{stat.sub}</span>
+          </div>
+        ))}
       </div>
 
-      {/* Soap Products Table */}
-      <ProductTable
-        products={filteredProducts}
-        currency={currency}
-        onOpenRestock={handleOpenRestock}
-        onOpenEdit={handleOpenEdit}
-        onDeleteProduct={onDeleteProduct}
-      />
+      <div className="sh-toolbar">
+        <div className="rg-search sh-search">
+          <Search size={17} aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Search by name or scent"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search products"
+          />
+        </div>
+        {categories.length > 2 && (
+          <div className="rg-segment" role="radiogroup" aria-label="Category">
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={categoryFilter === c}
+                className={categoryFilter === c ? "is-selected" : ""}
+                onClick={() => setCategoryFilter(c)}
+              >
+                {c === "All" ? "All" : c.replace(/\s*\(.*\)$/, "")}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" className="ui-btn ui-btn--primary pg-toolbar-end" onClick={() => setIsAddModalOpen(true)}>
+          <PackagePlus size={17} /> Add product
+        </button>
+      </div>
+
+      {filteredProducts.length === 0 ? (
+        <div className="ui-card pg-empty">
+          <PackagePlus size={28} />
+          <strong>{products.length === 0 ? "No products yet" : "No products match"}</strong>
+          <span>
+            {products.length === 0
+              ? "Add your first soap or bleach to start selling."
+              : "Try a different search or category."}
+          </span>
+          {products.length === 0 && (
+            <button type="button" className="ui-btn ui-btn--primary" onClick={() => setIsAddModalOpen(true)}>
+              Add product
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="inv-grid">
+          {filteredProducts.map((p) => (
+            <ProductCard
+              key={p.id}
+              product={p}
+              currency={currency}
+              onRefill={handleOpenRestock}
+              onEdit={handleOpenEdit}
+              onDelete={handleDelete}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Restock Modal */}
       <RestockModal

@@ -1,0 +1,204 @@
+// Pure helpers behind the dashboard: period ranges, totals and chart buckets.
+// They take `now` as an argument so they stay deterministic and testable.
+import { toEthiopianDate, toGregorianDate } from "../utils/ethiopianDate";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const PERIODS = [
+  { id: "today", label: "Today", compare: "yesterday" },
+  { id: "week", label: "7 days", compare: "previous 7 days" },
+  { id: "month", label: "This month", compare: "last month" },
+  { id: "all", label: "All time", compare: null },
+];
+
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+const monthStart = (date, calendarSystem) => {
+  if (calendarSystem === "ethiopian") {
+    const eth = toEthiopianDate(date);
+    return toGregorianDate(eth.year, eth.month, 1);
+  }
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+};
+
+// The first day of the month before the one that starts on `start`.
+const previousMonthStart = (start, calendarSystem) => monthStart(addDays(start, -1), calendarSystem);
+
+/**
+ * Current and comparison windows for a dashboard period.
+ * Each window is [start, end). The comparison window covers the same elapsed
+ * span (e.g. "this month so far" vs "last month up to the same day").
+ * Returns null for "all".
+ */
+export function getPeriodRange(period, now = new Date(), calendarSystem = "ethiopian") {
+  const end = new Date(now.getTime() + 1);
+  if (period === "today") {
+    const start = startOfDay(now);
+    return { start, end, prevStart: addDays(start, -1), prevEnd: new Date(end.getTime() - DAY_MS) };
+  }
+  if (period === "week") {
+    const start = addDays(startOfDay(now), -6);
+    return { start, end, prevStart: addDays(start, -7), prevEnd: new Date(end.getTime() - 7 * DAY_MS) };
+  }
+  if (period === "month") {
+    const start = monthStart(now, calendarSystem);
+    const prevStart = previousMonthStart(start, calendarSystem);
+    const elapsed = end.getTime() - start.getTime();
+    return { start, end, prevStart, prevEnd: new Date(Math.min(start.getTime(), prevStart.getTime() + elapsed)) };
+  }
+  return null;
+}
+
+const inWindow = (value, start, end) => {
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) && time >= start.getTime() && time < end.getTime();
+};
+
+export const filterByWindow = (items, start, end) => items.filter((item) => inWindow(item.date, start, end));
+
+export const saleLiters = (sale) =>
+  (sale.items || []).reduce((sum, item) => sum + (Number(item.liters) || 0), 0);
+
+export function summarize(sales = [], expenses = []) {
+  const revenue = sales.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
+  const profit = sales.reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
+  const liters = sales.reduce((sum, s) => sum + saleLiters(s), 0);
+  const spent = expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+  return {
+    revenue,
+    profit,
+    liters,
+    count: sales.length,
+    expenses: spent,
+    net: profit - spent,
+    margin: revenue > 0 ? (profit / revenue) * 100 : 0,
+  };
+}
+
+/** Percentage change, or null when there is no meaningful base. */
+export function percentChange(current, previous) {
+  if (!Number.isFinite(previous) || previous === 0) return null;
+  return ((current - previous) / Math.abs(previous)) * 100;
+}
+
+const hourLabel = (hour) => {
+  const suffix = hour < 12 ? "am" : "pm";
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h}${suffix}`;
+};
+
+const dayLabel = (date, calendarSystem) => {
+  if (calendarSystem === "ethiopian") {
+    const eth = toEthiopianDate(date);
+    return `${eth.monthNameEn.slice(0, 3)} ${eth.day}`;
+  }
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+};
+
+const weekdayLabel = (date) => date.toLocaleDateString("en-US", { weekday: "short" });
+
+const monthKey = (date, calendarSystem) => {
+  if (calendarSystem === "ethiopian") {
+    const eth = toEthiopianDate(date);
+    return { key: `${eth.year}-${eth.month}`, label: `${eth.monthNameEn.slice(0, 3)} ${String(eth.year).slice(-2)}` };
+  }
+  return {
+    key: `${date.getFullYear()}-${date.getMonth() + 1}`,
+    label: date.toLocaleDateString("en-US", { month: "short", year: "2-digit" }),
+  };
+};
+
+/**
+ * Revenue buckets for the chart:
+ * today → hours, 7 days → days, month → days so far, all → months (last 12).
+ */
+export function buildSalesSeries(sales, period, now = new Date(), calendarSystem = "ethiopian") {
+  const addSale = (bucket, sale) => {
+    bucket.revenue += Number(sale.total) || 0;
+    bucket.profit += Number(sale.profit) || 0;
+    bucket.count += 1;
+  };
+  const blank = (key, label, detail) => ({ key, label, detail, revenue: 0, profit: 0, count: 0 });
+
+  if (period === "today") {
+    const start = startOfDay(now);
+    const todays = filterByWindow(sales, start, addDays(start, 1));
+    const hours = todays.map((s) => new Date(s.date).getHours());
+    const first = Math.min(7, ...hours);
+    const last = Math.max(19, now.getHours(), ...hours);
+    const buckets = [];
+    for (let h = first; h <= last; h += 1) {
+      buckets.push(blank(String(h), hourLabel(h), `${hourLabel(h)} – ${hourLabel((h + 1) % 24)}`));
+    }
+    todays.forEach((s) => addSale(buckets[new Date(s.date).getHours() - first], s));
+    return buckets;
+  }
+
+  if (period === "week" || period === "month") {
+    const start = period === "week" ? addDays(startOfDay(now), -6) : monthStart(now, calendarSystem);
+    const buckets = [];
+    const index = new Map();
+    for (let d = start; d <= now; d = addDays(d, 1)) {
+      const key = startOfDay(d).getTime();
+      index.set(key, buckets.length);
+      const label = period === "week" ? weekdayLabel(d) : dayLabel(d, calendarSystem);
+      buckets.push(blank(String(key), label, `${weekdayLabel(d)}, ${dayLabel(d, calendarSystem)}`));
+    }
+    sales.forEach((s) => {
+      const i = index.get(startOfDay(new Date(s.date)).getTime());
+      if (i !== undefined) addSale(buckets[i], s);
+    });
+    return buckets;
+  }
+
+  // All time: one bucket per month, oldest first, capped at the latest 12.
+  const buckets = [];
+  let cursor = monthStart(now, calendarSystem);
+  for (let i = 0; i < 12; i += 1) {
+    const { key, label } = monthKey(cursor, calendarSystem);
+    buckets.unshift(blank(key, label, label));
+    cursor = previousMonthStart(cursor, calendarSystem);
+  }
+  const byKey = new Map(buckets.map((b) => [b.key, b]));
+  sales.forEach((s) => {
+    const bucket = byKey.get(monthKey(new Date(s.date), calendarSystem).key);
+    if (bucket) addSale(bucket, s);
+  });
+  // Drop leading empty months so a young shop doesn't see a mostly blank chart.
+  const firstUsed = buckets.findIndex((b) => b.count > 0);
+  return firstUsed > 0 ? buckets.slice(Math.min(firstUsed, buckets.length - 3)) : buckets;
+}
+
+export function paymentMix(sales = []) {
+  const methods = ["Cash", "Telebirr", "CBE Birr", "Credit"];
+  const totals = Object.fromEntries(methods.map((m) => [m, { method: m, amount: 0, count: 0 }]));
+  sales.forEach((s) => {
+    const method = totals[s.paymentMethod] ? s.paymentMethod : "Cash";
+    totals[method].amount += Number(s.total) || 0;
+    totals[method].count += 1;
+  });
+  const grand = methods.reduce((sum, m) => sum + totals[m].amount, 0);
+  return methods.map((m) => ({ ...totals[m], share: grand > 0 ? (totals[m].amount / grand) * 100 : 0 }));
+}
+
+export const debtBalance = (debt) =>
+  Math.max(0, Number(debt.remainingBalance ?? (Number(debt.totalAmount) || 0) - (Number(debt.paidAmount) || 0)) || 0);
+
+/** Open debts, soonest due first (no due date last), with an overdue flag. */
+export function openDebtsByDue(debts = [], now = new Date()) {
+  const today = startOfDay(now).getTime();
+  return debts
+    .filter((d) => d.status !== "Settled" && debtBalance(d) > 0)
+    .map((d) => {
+      const due = d.dueDate ? new Date(`${String(d.dueDate).slice(0, 10)}T00:00:00`) : null;
+      const dueTime = due && Number.isFinite(due.getTime()) ? due.getTime() : null;
+      return {
+        ...d,
+        balance: debtBalance(d),
+        dueTime,
+        daysLeft: dueTime === null ? null : Math.round((dueTime - today) / DAY_MS),
+      };
+    })
+    .sort((a, b) => (a.dueTime ?? Infinity) - (b.dueTime ?? Infinity));
+}

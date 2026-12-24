@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSignedAmount, localDateKey } from "./formatters";
+import { formatShopDate, formatShopTime, formatSignedAmount, localDateKey } from "./formatters";
 import { blendCostPerLiter, restockProductStock } from "./inventoryService";
 
 describe("localDateKey", () => {
@@ -42,5 +42,23 @@ describe("formatSignedAmount", () => {
     expect(formatSignedAmount(-0.004)).toBe("+0.00");
     expect(formatSignedAmount(undefined)).toBe("+0.00");
     expect(formatSignedAmount(-149.6, 0)).toBe("-150");
+    expect(formatSignedAmount(11739)).toBe("+11,739.00");
+  });
+});
+
+describe("formatShopDate", () => {
+  const noon = new Date(2026, 11, 24, 12, 5);
+  it("writes Ethiopian dates in English by default", () => {
+    expect(formatShopDate(noon)).toBe("15 Tahsas 2019");
+  });
+  it("uses Gregorian dates when the shop chose that calendar", () => {
+    expect(formatShopDate(noon, "gregorian")).toBe("Dec 24, 2026");
+  });
+  it("returns an empty string for invalid dates", () => {
+    expect(formatShopDate("not a date")).toBe("");
+    expect(formatShopTime("not a date")).toBe("");
+  });
+  it("formats times as 12-hour clock", () => {
+    expect(formatShopTime(noon)).toBe("12:05 PM");
   });
 });

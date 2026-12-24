@@ -1,0 +1,241 @@
+import React, { useState } from "react";
+import { Wallet } from "lucide-react";
+import Modal from "../common/Modal";
+import { createRecordId } from "../../utils/ids";
+import { EXPENSE_CATEGORIES } from "./expenseCategories";
+
+const PAID_VIA = ["Cash", "Telebirr", "CBE Birr"];
+const QUICK_LITERS = [10, 20, 50, 100, 200];
+
+const EMPTY = {
+  title: "",
+  category: "Chemical",
+  litersBought: "",
+  pricePerLiter: "",
+  amount: "",
+  paymentMethod: "Cash",
+  notes: "",
+};
+
+const PLACEHOLDERS = {
+  Chemical: "e.g. SLES 50 kg drum",
+  Salary: "e.g. Mixing technician, Tahsas salary",
+  Rent: "e.g. Shop rent for Tahsas",
+};
+
+const toNumber = (value) => {
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+export default function ExpenseFormModal({ isOpen, onClose, onSave, currency }) {
+  const [form, setForm] = useState(EMPTY);
+  const isChemical = form.category === "Chemical";
+  const liters = toNumber(form.litersBought);
+  const rate = toNumber(form.pricePerLiter);
+  const amount = toNumber(form.amount);
+
+  const set = (patch) => setForm((current) => ({ ...current, ...patch }));
+
+  // Liters × price per liter fills in the total; typing a total back-fills the rate.
+  const setLiters = (value) => {
+    const l = toNumber(value);
+    set({ litersBought: value, ...(l && rate !== null ? { amount: (l * rate).toFixed(2) } : {}) });
+  };
+  const setRate = (value) => {
+    const r = toNumber(value);
+    set({ pricePerLiter: value, ...(liters && r !== null ? { amount: (liters * r).toFixed(2) } : {}) });
+  };
+  const setAmount = (value) => {
+    const a = toNumber(value);
+    set({ amount: value, ...(isChemical && liters && a !== null ? { pricePerLiter: (a / liters).toFixed(2) } : {}) });
+  };
+
+  const close = () => {
+    setForm(EMPTY);
+    onClose();
+  };
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (!form.title.trim() || !(amount > 0)) return;
+    const hasCalc = isChemical && liters > 0 && rate > 0;
+    const calcNote = hasCalc ? `${liters} L @ ${rate.toFixed(2)} ${currency}/L` : "";
+    const notes = form.notes.trim();
+
+    onSave({
+      id: createRecordId("exp"),
+      date: new Date().toISOString(),
+      title: form.title.trim(),
+      category: form.category,
+      amount,
+      paymentMethod: form.paymentMethod,
+      litersBought: hasCalc ? liters : null,
+      pricePerLiter: hasCalc ? rate : null,
+      unit: "L",
+      notes: hasCalc && !notes.includes(calcNote) ? [calcNote, notes].filter(Boolean).join(" · ") : notes,
+    });
+    close();
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={close}
+      icon={Wallet}
+      tone="var(--accent-rose)"
+      title="Record expense"
+      subtitle="Money that left the shop: chemicals, salaries or rent."
+      maxWidth="540px"
+    >
+      <form onSubmit={submit} className="modal-form">
+        <div className="form-group" role="group" aria-label="Category">
+          <span className="form-label">Category</span>
+          <div className="option-cards">
+            {EXPENSE_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={`option-card${form.category === cat.id ? " is-selected" : ""}`}
+                aria-pressed={form.category === cat.id}
+                onClick={() => set({ category: cat.id })}
+              >
+                <span className="option-card-mark" style={{ background: cat.color }} />
+                <span className="option-card-text">
+                  <strong>{cat.label}</strong>
+                  <small>{cat.hint}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label" htmlFor="expense-title">
+            What was it for?
+          </label>
+          <input
+            id="expense-title"
+            type="text"
+            required
+            autoFocus
+            className="form-input"
+            placeholder={PLACEHOLDERS[form.category]}
+            value={form.title}
+            onChange={(e) => set({ title: e.target.value })}
+          />
+        </div>
+
+        {isChemical && (
+          <div className="form-group-row">
+            <div className="form-group">
+              <label className="form-label" htmlFor="expense-liters">
+                Liters bought <span className="form-label-hint">(optional)</span>
+              </label>
+              <input
+                id="expense-liters"
+                type="number"
+                step="any"
+                min="0"
+                className="form-input"
+                placeholder="e.g. 50"
+                value={form.litersBought}
+                onChange={(e) => setLiters(e.target.value)}
+              />
+              <div className="chip-row">
+                {QUICK_LITERS.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    className={`chip${liters === v ? " is-selected" : ""}`}
+                    onClick={() => setLiters(String(v))}
+                  >
+                    {v} L
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="expense-rate">
+                Price per liter ({currency})
+              </label>
+              <input
+                id="expense-rate"
+                type="number"
+                step="any"
+                min="0"
+                className="form-input"
+                placeholder="e.g. 70"
+                value={form.pricePerLiter}
+                onChange={(e) => setRate(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="form-group">
+          <label className="form-label" htmlFor="expense-amount">
+            Total amount ({currency})
+          </label>
+          <input
+            id="expense-amount"
+            type="number"
+            step="any"
+            min="0.01"
+            required
+            className="form-input ex-amount-input"
+            placeholder="0.00"
+            value={form.amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          {isChemical && liters > 0 && rate > 0 && (
+            <span className="input-hint">
+              {liters} L × {rate.toFixed(2)} = <strong>{(liters * rate).toFixed(2)} {currency}</strong>
+            </span>
+          )}
+        </div>
+
+        <div className="form-group" role="group" aria-label="Paid with">
+          <span className="form-label">Paid with</span>
+          <div className="chip-row">
+            {PAID_VIA.map((method) => (
+              <button
+                key={method}
+                type="button"
+                className={`chip${form.paymentMethod === method ? " is-selected" : ""}`}
+                aria-pressed={form.paymentMethod === method}
+                onClick={() => set({ paymentMethod: method })}
+              >
+                {method}
+              </button>
+            ))}
+          </div>
+          {form.paymentMethod === "Cash" && <span className="input-hint">Cash expenses come out of today's cash drawer.</span>}
+        </div>
+
+        <div className="form-group">
+          <label className="form-label" htmlFor="expense-notes">
+            Note <span className="form-label-hint">(optional)</span>
+          </label>
+          <textarea
+            id="expense-notes"
+            rows="2"
+            className="form-input"
+            placeholder="Supplier, receipt number, period covered…"
+            value={form.notes}
+            onChange={(e) => set({ notes: e.target.value })}
+          />
+        </div>
+
+        <div className="modal-actions">
+          <button type="button" className="btn-modal-cancel" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" className="btn-modal-submit" disabled={!form.title.trim() || !(amount > 0)}>
+            Save expense
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

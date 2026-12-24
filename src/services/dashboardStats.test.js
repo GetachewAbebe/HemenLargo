@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildSalesSeries,
+  filterByWindow,
+  getPeriodRange,
+  openDebtsByDue,
+  paymentMix,
+  percentChange,
+  summarize,
+} from "./dashboardStats";
+
+const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).toISOString();
+const sale = (date, total, extra = {}) => ({
+  id: date,
+  date,
+  total,
+  profit: total / 4,
+  paymentMethod: "Cash",
+  items: [{ liters: total / 100 }],
+  ...extra,
+});
+
+describe("getPeriodRange", () => {
+  const now = new Date(2026, 11, 24, 15, 30); // Dec 24, 2026 (Tahsas 15, 2019 E.C.)
+
+  it("compares today with yesterday up to the same time", () => {
+    const r = getPeriodRange("today", now);
+    expect(r.start).toEqual(new Date(2026, 11, 24));
+    expect(r.prevStart).toEqual(new Date(2026, 11, 23));
+    expect(r.prevEnd.getHours()).toBe(15);
+  });
+
+  it("covers the last 7 days including today", () => {
+    const r = getPeriodRange("week", now);
+    expect(r.start).toEqual(new Date(2026, 11, 18));
+    expect(r.prevStart).toEqual(new Date(2026, 11, 11));
+  });
+
+  it("starts the month on the calendar the shop uses", () => {
+    expect(getPeriodRange("month", now, "gregorian").start).toEqual(new Date(2026, 11, 1));
+    // Tahsas 1, 2019 E.C. is Dec 10, 2026.
+    const eth = getPeriodRange("month", now, "ethiopian");
+    expect(eth.start).toEqual(new Date(2026, 11, 10));
+    expect(eth.prevStart).toEqual(new Date(2026, 10, 10));
+  });
+
+  it("returns null for all time", () => {
+    expect(getPeriodRange("all", now)).toBeNull();
+  });
+});
+
+describe("summaries", () => {
+  it("totals revenue, profit, liters and net", () => {
+    const s = summarize([sale(at(2026, 12, 24), 400), sale(at(2026, 12, 24), 200)], [{ amount: "50" }]);
+    expect(s).toMatchObject({ revenue: 600, profit: 150, liters: 6, count: 2, expenses: 50, net: 100, margin: 25 });
+  });
+
+  it("percentChange handles a zero base", () => {
+    expect(percentChange(150, 100)).toBe(50);
+    expect(percentChange(50, 0)).toBeNull();
+  });
+
+  it("filterByWindow is end-exclusive", () => {
+    const items = [{ date: at(2026, 12, 24, 0) }, { date: at(2026, 12, 25, 0) }];
+    expect(filterByWindow(items, new Date(2026, 11, 24), new Date(2026, 11, 25))).toHaveLength(1);
+  });
+
+  it("paymentMix groups by method with shares", () => {
+    const mix = paymentMix([sale(at(2026, 12, 24), 300), sale(at(2026, 12, 24), 100, { paymentMethod: "Credit" })]);
+    expect(mix.find((m) => m.method === "Cash").share).toBe(75);
+    expect(mix.find((m) => m.method === "Credit").count).toBe(1);
+  });
+});
+
+describe("buildSalesSeries", () => {
+  const now = new Date(2026, 11, 24, 15, 30);
+
+  it("buckets today by hour", () => {
+    const series = buildSalesSeries([sale(at(2026, 12, 24, 9), 100), sale(at(2026, 12, 23, 9), 999)], "today", now);
+    const nine = series.find((b) => b.key === "9");
+    expect(nine.revenue).toBe(100);
+    expect(series.reduce((sum, b) => sum + b.revenue, 0)).toBe(100);
+  });
+
+  it("has one bucket per day for the last 7 days", () => {
+    const series = buildSalesSeries([sale(at(2026, 12, 20), 100)], "week", now);
+    expect(series).toHaveLength(7);
+    expect(series.reduce((sum, b) => sum + b.count, 0)).toBe(1);
+  });
+
+  it("groups all time by month", () => {
+    const series = buildSalesSeries([sale(at(2026, 12, 20), 100), sale(at(2026, 11, 20), 50)], "all", now, "gregorian");
+    expect(series.at(-1).revenue).toBe(100);
+    expect(series.at(-2).revenue).toBe(50);
+  });
+});
+
+describe("openDebtsByDue", () => {
+  it("sorts open debts by due date and flags overdue", () => {
+    const now = new Date(2026, 11, 24, 10);
+    const list = openDebtsByDue(
+      [
+        { id: "a", remainingBalance: 100, dueDate: "2026-12-30" },
+        { id: "b", remainingBalance: 50, dueDate: "2026-12-20" },
+        { id: "c", remainingBalance: 0, status: "Settled" },
+        { id: "d", remainingBalance: 20 },
+      ],
+      now
+    );
+    expect(list.map((d) => d.id)).toEqual(["b", "a", "d"]);
+    expect(list[0].daysLeft).toBe(-4);
+    expect(list[2].daysLeft).toBeNull();
+  });
+});

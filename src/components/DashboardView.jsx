@@ -1,662 +1,472 @@
 import React, { useMemo, useState } from "react";
-import { useApp } from "../context";
 import {
-  formatEthiopianDate,
-  formatEthiopianTime,
-  isSameEthiopianDay,
-  isSameEthiopianMonth,
-} from "../utils/ethiopianDate";
-import { soundFX } from "../utils/audio";
-import { formatSignedAmount } from "../services/formatters";
-import AnalyticsView from "./AnalyticsView";
-import CashDrawerWidget from "./dashboard/CashDrawerWidget";
-import BatchProductionWidget from "./dashboard/BatchProductionWidget";
-import SalesTimelineChart from "./dashboard/SalesTimelineChart";
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  ChevronDown,
+  Droplets,
+  FlaskConical,
+  HandCoins,
+  LayoutDashboard,
+  ReceiptText,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { useApp } from "../context";
 import { useNow } from "../hooks/useNow";
+import { formatShopDate, formatShopTime, formatSignedAmount } from "../services/formatters";
+import {
+  PERIODS,
+  buildSalesSeries,
+  filterByWindow,
+  getPeriodRange,
+  openDebtsByDue,
+  paymentMix,
+  percentChange,
+  saleLiters,
+  summarize,
+} from "../services/dashboardStats";
+import AnalyticsView from "./AnalyticsView";
+import RevenueChart from "./dashboard/RevenueChart";
+import CashDrawerCard from "./dashboard/CashDrawerCard";
+import BatchProductionWidget from "./dashboard/BatchProductionWidget";
 
 const EMPTY_ARR = [];
+const TANK_CAPACITY_LITERS = 600;
 
-export default function DashboardView(props) {
+const money = (value, digits = 2) =>
+  (Number(value) || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const liters = (value) => (Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
+
+function Delta({ current, previous, compare, invert = false }) {
+  const change = percentChange(current, previous);
+  if (!compare) return <span className="db-kpi-delta is-flat">All recorded sales</span>;
+  if (change === null) return <span className="db-kpi-delta is-flat">No data for {compare}</span>;
+  const up = change >= 0;
+  const good = invert ? !up : up;
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`db-kpi-delta ${Math.abs(change) < 0.5 ? "is-flat" : good ? "is-up" : "is-down"}`}>
+      <Icon size={14} />
+      {Math.abs(change).toLocaleString("en-US", { maximumFractionDigits: Math.abs(change) < 10 ? 1 : 0 })}%
+      <span>vs {compare}</span>
+    </span>
+  );
+}
+
+function KpiCard({ icon: Icon, tone, label, value, unit, sub, delta }) {
+  return (
+    <div className="ui-card db-kpi" style={{ "--kpi-color": tone }}>
+      <div className="db-kpi-top">
+        <span className="db-kpi-icon">
+          <Icon size={18} />
+        </span>
+        <span className="db-kpi-label">{label}</span>
+      </div>
+      <div className="db-kpi-value">
+        {value} {unit && <small>{unit}</small>}
+      </div>
+      {sub && <div className="db-kpi-sub">{sub}</div>}
+      {delta}
+    </div>
+  );
+}
+
+export default function DashboardView() {
   const context = useApp();
-  const products = props.products ?? context.products ?? EMPTY_ARR;
-  const sales = props.sales ?? context.sales ?? EMPTY_ARR;
-  const expenses = props.expenses ?? context.expenses ?? EMPTY_ARR;
-  const config = props.config ?? context.config ?? {};
-  const setActiveTab = props.setActiveTab ?? context.setActiveTab;
-  const onSelectReceipt = props.onSelectReceipt ?? context.setActiveReceipt;
-  const onRestockLiters = props.onRestockLiters ?? context.handleRestockLiters;
-  const onAddExpense = props.onAddExpense ?? context.handleAddExpense;
-  const currency = config?.currency || "ETB";
+  const products = context.products ?? EMPTY_ARR;
+  const sales = context.sales ?? EMPTY_ARR;
+  const expenses = context.expenses ?? EMPTY_ARR;
+  const debts = context.debts ?? EMPTY_ARR;
+  const config = context.config ?? {};
+  const { setActiveTab, setActiveReceipt, handleRestockLiters, handleAddExpense } = context;
+  const currency = config.currency || "ETB";
+  const calendarSystem = config.calendarSystem || "ethiopian";
 
-  const todayDate = useNow();
-  const [selectedPeriod, setSelectedPeriod] = useState("today"); // 'today' | 'week' | 'month' | 'all'
-  const [dashboardSubView, setDashboardSubView] = useState("overview"); // 'overview' | 'analytics'
-  const [showAdvancedTools, setShowAdvancedTools] = useState(false); // Collapsible drawer for cash float & chemical mixer
+  const now = useNow(60_000);
+  const [period, setPeriod] = useState("today");
+  const [view, setView] = useState("overview");
+  const [showPlanner, setShowPlanner] = useState(false);
 
-  // Greeting based on current hour
-  const hour = todayDate.getHours();
-  let greetingAm = "እንደምን አደሩ";
-  if (hour >= 12 && hour < 17) {
-    greetingAm = "እንደምን ዋሉ";
-  } else if (hour >= 17 && hour < 23) {
-    greetingAm = "እንደምን አመሹ";
-  } else if (hour >= 23 || hour < 6) {
-    greetingAm = "ሰላም ቆዩ";
-  }
+  const periodInfo = PERIODS.find((p) => p.id === period);
+  const range = useMemo(() => getPeriodRange(period, now, calendarSystem), [period, now, calendarSystem]);
 
-  const cashierName = config.ownerName || "Cashier";
-  const ethDateFull = formatEthiopianDate(todayDate, "full");
+  const periodSales = useMemo(
+    () => (range ? filterByWindow(sales, range.start, range.end) : sales),
+    [sales, range]
+  );
+  const periodExpenses = useMemo(
+    () => (range ? filterByWindow(expenses, range.start, range.end) : expenses),
+    [expenses, range]
+  );
+  const current = useMemo(() => summarize(periodSales, periodExpenses), [periodSales, periodExpenses]);
+  const previous = useMemo(
+    () =>
+      range
+        ? summarize(filterByWindow(sales, range.prevStart, range.prevEnd), filterByWindow(expenses, range.prevStart, range.prevEnd))
+        : null,
+    [sales, expenses, range]
+  );
 
-  // Dynamic Sales Filtering based on chosen period
-  const periodSales = useMemo(() => {
-    const nowTime = todayDate.getTime();
+  const series = useMemo(() => buildSalesSeries(sales, period, now, calendarSystem), [sales, period, now, calendarSystem]);
+  const mix = useMemo(() => paymentMix(periodSales), [periodSales]);
 
-    return sales.filter((s) => {
-      const sDate = new Date(s.date);
-      if (selectedPeriod === "today") {
-        return isSameEthiopianDay(s.date, todayDate);
-      }
-      if (selectedPeriod === "week") {
-        return sDate >= new Date(nowTime - 7 * 24 * 60 * 60 * 1000);
-      }
-      if (selectedPeriod === "month") {
-        return isSameEthiopianMonth(s.date, todayDate);
-      }
-      return true; // 'all'
-    });
-  }, [sales, selectedPeriod, todayDate]);
+  const today = useMemo(() => getPeriodRange("today", now, calendarSystem), [now, calendarSystem]);
+  const todaySales = useMemo(() => filterByWindow(sales, today.start, today.end), [sales, today]);
+  const todayExpenses = useMemo(() => filterByWindow(expenses, today.start, today.end), [expenses, today]);
 
-  // Dynamic Expenses Filtering based on chosen period
-  const periodExpenses = useMemo(() => {
-    const nowTime = todayDate.getTime();
-
-    return expenses.filter((e) => {
-      const eDate = new Date(e.date);
-      if (selectedPeriod === "today") {
-        return isSameEthiopianDay(e.date, todayDate);
-      }
-      if (selectedPeriod === "week") {
-        return eDate >= new Date(nowTime - 7 * 24 * 60 * 60 * 1000);
-      }
-      if (selectedPeriod === "month") {
-        return isSameEthiopianMonth(e.date, todayDate);
-      }
-      return true; // 'all'
-    });
-  }, [expenses, selectedPeriod, todayDate]);
-
-  // Aggregate Metrics for Selected Period
-  const periodRevenue = useMemo(() => {
-    return periodSales.reduce((acc, s) => acc + (s.total || 0), 0);
+  const soldByProduct = useMemo(() => {
+    const map = new Map();
+    periodSales.forEach((s) =>
+      (s.items || []).forEach((item) => {
+        const key = item.productId || item.name;
+        map.set(key, (map.get(key) || 0) + (Number(item.liters) || 0));
+      })
+    );
+    return map;
   }, [periodSales]);
 
-  const periodProfit = useMemo(() => {
-    return periodSales.reduce((acc, s) => acc + (s.profit || 0), 0);
-  }, [periodSales]);
+  const tanks = useMemo(
+    () =>
+      products
+        .map((p) => {
+          const stock = Number(p.stockLiters) || 0;
+          return {
+            ...p,
+            stock,
+            isLow: stock <= (Number(p.minStockAlert) || 40),
+            level: Math.min(100, (stock / Math.max(TANK_CAPACITY_LITERS, stock)) * 100),
+            sold: soldByProduct.get(p.id) || soldByProduct.get(p.name) || 0,
+          };
+        })
+        .sort((a, b) => Number(b.isLow) - Number(a.isLow) || a.stock - b.stock),
+    [products, soldByProduct]
+  );
 
-  const periodLiters = useMemo(() => {
-    return periodSales.reduce((acc, s) => {
-      return acc + (s.items?.reduce((iAcc, item) => iAcc + (item.liters || 0), 0) || 0);
-    }, 0);
-  }, [periodSales]);
-
-  const periodCash = useMemo(() => {
-    return periodSales
-      .filter((s) => s.paymentMethod === "Cash")
-      .reduce((acc, s) => acc + (s.total || 0), 0);
-  }, [periodSales]);
-
-  const periodDigital = useMemo(() => {
-    return periodSales
-      .filter((s) => s.paymentMethod === "Telebirr" || s.paymentMethod === "CBE Birr")
-      .reduce((acc, s) => acc + (s.total || 0), 0);
-  }, [periodSales]);
-
-  const periodExpenseTotal = useMemo(() => {
-    return periodExpenses.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-  }, [periodExpenses]);
-
-  const periodNetIncome = periodProfit - periodExpenseTotal;
-
-  // Combined Recent Activity Stream (last 6 transactions)
-  const recentActivities = useMemo(() => {
-    const list = [
-      ...sales.map((s) => ({ ...s, activityType: "sale" })),
-      ...expenses.map((e) => ({ ...e, activityType: "expense" })),
+  const activity = useMemo(() => {
+    const items = [
+      ...sales.map((s) => ({ kind: "sale", date: s.date, data: s })),
+      ...expenses.map((e) => ({ kind: "expense", date: e.date, data: e })),
     ];
-    list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    return list.slice(0, 6);
+    return items.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 7);
   }, [sales, expenses]);
 
-  const handleNav = (tabId) => {
-    soundFX.playPop();
-    setActiveTab(tabId);
-  };
+  const openDebts = useMemo(() => openDebtsByDue(debts, now), [debts, now]);
+  const outstanding = openDebts.reduce((sum, d) => sum + d.balance, 0);
+  const overdueCount = openDebts.filter((d) => d.daysLeft !== null && d.daysLeft < 0).length;
 
-  const dailyTarget = 5000;
-  const targetMultiplier = selectedPeriod === "week" ? 7 : selectedPeriod === "month" ? 30 : 1;
-  const effectiveTarget = dailyTarget * targetMultiplier;
-  const targetPercent = Math.min(100, Math.round((periodRevenue / effectiveTarget) * 100));
+  const compare = periodInfo.compare;
+  const prev = previous || {};
+  const avgSale = current.count > 0 ? current.revenue / current.count : 0;
 
-  const periodLabels = {
-    today: "ዛሬ (Today)",
-    week: "በዚህ ሳምንት (Week)",
-    month: "በዚህ ወር (Month)",
-    all: "ሁሉንም (All)",
+  const describeDate = (value) => {
+    const date = new Date(value);
+    const sameDay = date >= today.start && date < today.end;
+    return sameDay ? formatShopTime(value) : `${formatShopDate(value, calendarSystem)} · ${formatShopTime(value)}`;
   };
 
   return (
-    <div className="dashboard-layout animate-fade">
-      {/* 1. Sleek Command Header */}
-      <div className="dashboard-hero-banner">
-        <div className="hero-left-col">
-          <div className="hero-greeting-line">
-            <div className="hero-titles-wrap">
-              <h2 className="hero-greeting-title">
-                {greetingAm}፣ {cashierName}
-              </h2>
-              <span className="hero-subtitle">
-                {config.shopName || "Sukie"} • የሱቅ አጠቃላይ ማጠቃለያ ዳሽቦርድ
-              </span>
-            </div>
-          </div>
-
-          <div className="hero-meta-row">
-            <span className="hero-date-pill">
-              <span className="pill-dot-green"></span>
-              <span>ዛሬ:</span>
-              <strong>{ethDateFull}</strong>
-            </span>
-            <span className="hero-status-pill">
-              <span>Shift Active • Counter Open</span>
-            </span>
-          </div>
+    <div className="db-page animate-fade">
+      <div className="db-controls">
+        <div className="rg-segment db-period" role="radiogroup" aria-label="Period">
+          {PERIODS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={period === p.id}
+              className={period === p.id ? "is-selected" : ""}
+              onClick={() => setPeriod(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
 
-        {/* Clean, Prominent Action CTAs */}
-        <div className="hero-right-actions">
+        <div className="sh-switcher db-view-switch" role="tablist" aria-label="Dashboard view">
           <button
             type="button"
-            className="btn-hero-primary"
-            onClick={() => handleNav("sales")}
-            title="Instant sales registration"
+            role="tab"
+            aria-selected={view === "overview"}
+            className={view === "overview" ? "is-selected" : ""}
+            onClick={() => setView("overview")}
           >
-            <span>Quick Sale (ቀላል ሽያጭ)</span>
+            <LayoutDashboard size={15} /> Overview
           </button>
-
           <button
             type="button"
-            className="btn-hero-secondary"
-            onClick={() => handleNav("sales")}
-            title="Open Counter POS"
+            role="tab"
+            aria-selected={view === "report"}
+            className={view === "report" ? "is-selected" : ""}
+            onClick={() => setView("report")}
           >
-            <span>Sales & POS (ካውንተር)</span>
+            <BarChart3 size={15} /> Financial report
           </button>
         </div>
       </div>
 
-      {/* 2. Interactive Time Period Selector & View Mode Switcher */}
-      <div className="dashboard-controls-row">
-        {/* Period Selector Tabs */}
-        <div className="period-selector-pill-bar">
-          <span className="period-selector-label">
-            <span>Period (ጊዜ):</span>
-          </span>
-          {["today", "week", "month", "all"].map((p) => {
-            const isActive = selectedPeriod === p;
-            return (
-              <button
-                key={p}
-                type="button"
-                className={`period-btn ${isActive ? "active" : ""}`}
-                onClick={() => {
-                  soundFX.playPop();
-                  setSelectedPeriod(p);
-                }}
-              >
-                <span>{periodLabels[p]}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Sub-View Switcher: Overview vs In-Depth Analytics */}
-        <div className="dashboard-subview-nav">
-          <button
-            type="button"
-            className={`subview-nav-pill ${dashboardSubView === "overview" ? "active" : ""}`}
-            onClick={() => {
-              soundFX.playPop();
-              setDashboardSubView("overview");
-            }}
-          >
-            <span>Dashboard Overview</span>
-          </button>
-
-          <button
-            type="button"
-            className={`subview-nav-pill ${dashboardSubView === "analytics" ? "active" : ""}`}
-            onClick={() => {
-              soundFX.playPop();
-              setDashboardSubView("analytics");
-            }}
-          >
-            <span>Full Financial Report (ሪፖርት)</span>
-          </button>
-        </div>
+      <div className="db-kpis">
+        <KpiCard
+          icon={Wallet}
+          tone="var(--primary)"
+          label="Revenue"
+          value={money(current.revenue)}
+          unit={currency}
+          sub={`${current.count} ${current.count === 1 ? "sale" : "sales"} · avg ${money(avgSale, 0)}`}
+          delta={<Delta current={current.revenue} previous={prev.revenue} compare={compare} />}
+        />
+        <KpiCard
+          icon={TrendingUp}
+          tone="var(--accent-emerald)"
+          label="Gross profit"
+          value={formatSignedAmount(current.profit)}
+          unit={currency}
+          sub={`${current.margin.toFixed(1)}% margin`}
+          delta={<Delta current={current.profit} previous={prev.profit} compare={compare} />}
+        />
+        <KpiCard
+          icon={Droplets}
+          tone="var(--accent-cyan)"
+          label="Liters sold"
+          value={liters(current.liters)}
+          unit="L"
+          sub={`${tanks.reduce((sum, t) => sum + t.stock, 0).toLocaleString("en-US", { maximumFractionDigits: 0 })} L left in tanks`}
+          delta={<Delta current={current.liters} previous={prev.liters} compare={compare} />}
+        />
+        <KpiCard
+          icon={HandCoins}
+          tone={current.net < 0 ? "var(--accent-rose)" : "var(--accent-purple)"}
+          label="Net after expenses"
+          value={formatSignedAmount(current.net)}
+          unit={currency}
+          sub={`${money(current.expenses)} ${currency} spent`}
+          delta={<Delta current={current.net} previous={prev.net} compare={compare} />}
+        />
       </div>
 
-      {dashboardSubView === "analytics" ? (
-        <div className="dashboard-analytics-embedded animate-fade">
-          <AnalyticsView
-            sales={sales}
-            expenses={expenses}
-            products={products}
-            currency={currency}
-          />
-        </div>
+      {view === "report" ? (
+        <AnalyticsView sales={periodSales} expenses={periodExpenses} products={products} currency={currency} />
       ) : (
         <>
-          {/* 3. The 4 Essential Financial & Operational Pulse Cards */}
-          <div className="dashboard-kpi-grid">
-            {/* Revenue */}
-            <div className="dashboard-kpi-card card-kpi-revenue">
-              <div className="kpi-card-header">
-                <span className="kpi-title-text">
-                  Revenue ({selectedPeriod === "today" ? "የዛሬ ሽያጭ" : "ሽያጭ"})
-                </span>
-                <span className="kpi-tag-text">REVENUE</span>
-              </div>
-
-              <div className="kpi-value-row">
-                <span className="kpi-main-number text-emerald">
-                  {periodRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </span>
-                <span className="kpi-unit-label">{currency}</span>
-              </div>
-
-              <div className="kpi-progress-bar-wrap">
-                <div className="kpi-progress-track">
-                  <div
-                    className="kpi-progress-fill fill-emerald"
-                    style={{ width: `${targetPercent}%` }}
-                  ></div>
-                </div>
-                <span className="kpi-progress-hint">
-                  {targetPercent}% of {effectiveTarget.toLocaleString()} {currency} Goal
-                </span>
-              </div>
-
-              <div className="kpi-footer-sub">
-                <span>{periodSales.length} {periodSales.length === 1 ? "Sale" : "Sales"} registered</span>
-                {Math.round(periodProfit) !== 0 && (
-                  <span className={`kpi-profit-pill${periodProfit < 0 ? " is-loss" : ""}`}>
-                    {formatSignedAmount(periodProfit, 0)} {currency} {periodProfit < 0 ? "loss" : "profit"}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Liters Dispensed */}
-            <div className="dashboard-kpi-card card-kpi-liters">
-              <div className="kpi-card-header">
-                <span className="kpi-title-text">Liters Dispensed (የተቀዳ ፈሳሽ)</span>
-                <span className="kpi-tag-text">VOLUME</span>
-              </div>
-
-              <div className="kpi-value-row">
-                <span className="kpi-main-number text-cyan">
-                  {periodLiters.toFixed(1)}
-                </span>
-                <span className="kpi-unit-label">Liters</span>
-              </div>
-
-              <div className="kpi-progress-bar-wrap">
-                <div className="kpi-progress-track">
-                  <div
-                    className="kpi-progress-fill fill-cyan"
-                    style={{ width: `${Math.min(100, Math.round((periodLiters / 150) * 100))}%` }}
-                  ></div>
-                </div>
-                <span className="kpi-progress-hint">
-                  Active bulk liquid output across shop tanks
-                </span>
-              </div>
-
-              <div className="kpi-footer-sub">
-                <span>Jerrycans, Gallons & Bottles filled</span>
-              </div>
-            </div>
-
-            {/* Cash vs Digital Breakdown */}
-            <div className="dashboard-kpi-card card-kpi-payments">
-              <div className="kpi-card-header">
-                <span className="kpi-title-text">Payment Breakdown (ክፍያዎች)</span>
-                <span className="kpi-tag-text">PAYMENTS</span>
-              </div>
-
-              <div className="kpi-value-row">
-                <span className="kpi-main-number">
-                  {(periodCash + periodDigital).toLocaleString()}
-                </span>
-                <span className="kpi-unit-label">{currency}</span>
-              </div>
-
-              {/* Multi-Segment Track */}
-              <div className="kpi-progress-bar-wrap">
-                <div className="kpi-progress-track payment-split-track">
-                  <div
-                    className="payment-split-fill fill-cash"
-                    style={{
-                      width: `${
-                        periodRevenue > 0
-                          ? Math.round((periodCash / periodRevenue) * 100)
-                          : 100
-                      }%`,
-                    }}
-                  ></div>
-                  <div
-                    className="payment-split-fill fill-digital"
-                    style={{
-                      width: `${
-                        periodRevenue > 0
-                          ? Math.round((periodDigital / periodRevenue) * 100)
-                          : 0
-                      }%`,
-                    }}
-                  ></div>
-                </div>
-                <div className="payment-legend-row">
-                  <span className="legend-item">
-                    <span className="legend-dot dot-cash"></span>
-                    <span>Cash: {periodCash.toLocaleString()} {currency}</span>
-                  </span>
-                  <span className="legend-item">
-                    <span className="legend-dot dot-digital"></span>
-                    <span>Digital: {periodDigital.toLocaleString()} {currency}</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="kpi-footer-sub">
-                <span>Telebirr, CBE Birr & Cash Register</span>
-              </div>
-            </div>
-
-            {/* Expenses & Net Profit */}
-            <div className="dashboard-kpi-card card-kpi-expenses">
-              <div className="kpi-card-header">
-                <span className="kpi-title-text">
-                  Expenses & Profit (ወጪ እና ትርፍ)
-                </span>
-                <span className="kpi-tag-text">NET</span>
-              </div>
-
-              <div className="kpi-value-row">
-                <span className="kpi-main-number text-rose">
-                  {periodExpenseTotal.toLocaleString()}
-                </span>
-                <span className="kpi-unit-label">{currency} Exp</span>
-              </div>
-
-              <div className="kpi-credit-status-box">
-                <span className={`credit-ok-pill ${periodNetIncome >= 0 ? "net-positive" : "net-negative"}`}>
-                  <span>
-                    Net: {periodNetIncome >= 0 ? `+${periodNetIncome.toLocaleString()}` : periodNetIncome.toLocaleString()} {currency}
-                  </span>
-                </span>
-              </div>
-
-              <div className="kpi-footer-sub">
-                <span>{periodExpenses.length} expense items recorded</span>
-              </div>
-            </div>
-          </div>
-
-          {/* 4. Live Soap Reservoirs Simulation (Largo & Barikina) */}
-          <div className="dashboard-section">
-            <div className="section-header-row">
-              <div className="section-title-wrap">
+          <div className="db-row db-row--chart">
+            <section className="ui-card db-card">
+              <header className="db-card-head">
                 <div>
-                  <h3 className="section-main-heading">
-                    Live Soap Reservoirs & Tanks (የሳሙና ታንከሮች)
-                  </h3>
-                  <span className="section-sub-heading">
-                    Current levels, stock alerts, and rapid dispensing
-                  </span>
+                  <h3>Sales</h3>
+                  <p>
+                    {period === "today" && "Revenue by hour, today"}
+                    {period === "week" && "Revenue per day, last 7 days"}
+                    {period === "month" && "Revenue per day, this month"}
+                    {period === "all" && "Revenue per month"}
+                  </p>
                 </div>
-              </div>
+                <div className="db-card-figure">
+                  {money(current.revenue, 0)} <small>{currency}</small>
+                </div>
+              </header>
+              <RevenueChart data={series} currency={currency} />
+            </section>
 
-              <button
-                type="button"
-                className="section-link-btn"
-                onClick={() => handleNav("inventory")}
-              >
-                <span>Open Tank Farm →</span>
-              </button>
-            </div>
-
-            <div className="dashboard-tanks-grid">
-              {products.map((prod) => {
-                const isLow = prod.stockLiters <= (prod.minStockAlert || 40);
-                const isZero = prod.stockLiters <= 0;
-                const tankCapacity = 400;
-                const gaugePercent = Math.min(100, Math.max(8, Math.round((prod.stockLiters / tankCapacity) * 100)));
-
-                return (
-                  <div key={prod.id} className="dashboard-tank-card">
-                    {/* Top Card Info */}
-                    <div className="tank-card-top">
-                      <div className="tank-info-left">
-                        <div
-                          className="tank-avatar-circle"
-                          style={{
-                            backgroundColor: `${prod.color || "#0d9488"}15`,
-                            color: prod.color || "#0d9488",
-                            borderColor: `${prod.color || "#0d9488"}35`,
-                          }}
-                        >
-                          <span className="tank-initial-badge">{(prod.name || "S").charAt(0)}</span>
-                        </div>
-                        <div className="tank-title-texts">
-                          <strong className="tank-name-bold">{prod.name}</strong>
-                          <span className="tank-local-amharic">
-                            {prod.localName || prod.scent || "Standard Cleanser"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`badge-pill ${
-                          isZero ? "badge-danger" : isLow ? "badge-warning" : "badge-success"
-                        }`}
-                      >
-                        <span className="badge-pulse-dot"></span>
-                        <span>{isZero ? "Empty" : isLow ? "Low Stock" : "Optimal"}</span>
+            <section className="ui-card db-card">
+              <header className="db-card-head">
+                <div>
+                  <h3>Payment mix</h3>
+                  <p>How customers paid</p>
+                </div>
+              </header>
+              <ul className="db-mix">
+                {mix.map((m) => (
+                  <li key={m.method} className={m.method === "Credit" ? "is-credit" : ""}>
+                    <div className="db-mix-line">
+                      <span className="db-mix-name">{m.method}</span>
+                      <span className="db-mix-amount">
+                        {money(m.amount, 0)} <small>{currency}</small>
                       </span>
                     </div>
-
-                    {/* Cylindrical Liquid Tank Simulation */}
-                    <div className="realistic-tank-simulation-box">
-                      <div className="tank-cylinder-frame">
-                        <div className="cylinder-top-rim"></div>
-
-                        <div
-                          className="cylinder-fluid-body"
-                          style={{
-                            height: `${gaugePercent}%`,
-                            background: `linear-gradient(180deg, ${prod.color || "#0d9488"} 0%, ${prod.color || "#0d9488"}dd 100%)`,
-                          }}
-                        >
-                          <div className="cylinder-fluid-wave"></div>
-                        </div>
-
-                        <div className="cylinder-notches">
-                          <span className="notch-mark n-400">400L</span>
-                          <span className="notch-mark n-300">300L</span>
-                          <span className="notch-mark n-200">200L</span>
-                          <span className="notch-mark n-100">100L</span>
-                        </div>
-                      </div>
-
-                      <div className="tank-metrics-col">
-                        <div className="tank-volume-big-row">
-                          <strong className="tank-liters-num">{prod.stockLiters.toFixed(1)}</strong>
-                          <span className="tank-liters-unit">/ {tankCapacity} L</span>
-                        </div>
-                        <span className="tank-capacity-percent-pill">
-                          {gaugePercent}% Capacity
-                        </span>
-
-                        <div className="tank-financial-info">
-                          <span className="fin-label">Retail Value</span>
-                          <strong className="fin-val">
-                            {(prod.stockLiters * prod.pricePerLiter).toLocaleString()} {currency}
-                          </strong>
-                        </div>
-
-                        <div className="tank-rate-badge">
-                          <span>Rate:</span>
-                          <strong>{prod.pricePerLiter.toFixed(2)} {currency}/L</strong>
-                        </div>
-                      </div>
+                    <div className="db-mix-bar" aria-hidden="true">
+                      <span style={{ width: `${m.share}%` }} />
                     </div>
-
-                    {/* Tank Actions Footer */}
-                    <div className="tank-actions-footer">
-                      <button
-                        type="button"
-                        className="btn-tank-dispense"
-                        onClick={() => handleNav("sales")}
-                        title="Instant quick sale for this product"
-                      >
-                        <span>Quick Sell</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="btn-tank-refill"
-                        onClick={() => handleNav("inventory")}
-                        title="Refill liters in tank"
-                      >
-                        <span>+ Refill</span>
-                      </button>
+                    <div className="db-mix-meta">
+                      {m.share.toFixed(0)}% · {m.count} {m.count === 1 ? "sale" : "sales"}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
 
-          {/* 5. Balanced 2-Column Deck: Sales Timeline (Left) & Recent Stream (Right) */}
-          <div className="dashboard-two-col">
-            {/* Left Column: Visual Sales Activity Timeline */}
-            <SalesTimelineChart
-              sales={periodSales}
-              currency={currency}
-              period={selectedPeriod}
-            />
-
-            {/* Right Column: Live Recent Transactions Feed */}
-            <div className="dashboard-card-panel">
-              <div className="panel-header-row">
-                <div className="panel-title-text">
-                  <span>Recent Activity Stream (የቅርብ ጊዜ እንቅስቃሴዎች)</span>
+          <div className="db-row db-row--three">
+            <section className="ui-card db-card">
+              <header className="db-card-head">
+                <div>
+                  <h3>Tank levels</h3>
+                  <p>Lowest first · sold {periodInfo.label.toLowerCase()}</p>
                 </div>
-                <button
-                  type="button"
-                  className="section-link-btn"
-                  onClick={() => handleNav("sales")}
-                >
-                  <span>View All →</span>
+                <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setActiveTab("inventory")}>
+                  Inventory <ArrowRight size={14} />
                 </button>
-              </div>
-
-              <div className="recent-activity-list">
-                {recentActivities.length === 0 ? (
-                  <div className="empty-activity-box">
-                    <span>No transactions registered yet.</span>
-                  </div>
-                ) : (
-                  recentActivities.map((act) => {
-                    const isSale = act.activityType === "sale";
-                    return (
-                      <div key={act.id} className="activity-item-row">
-                        <div className="activity-item-left">
-                          <div className={`activity-type-dot ${isSale ? "dot-sale" : "dot-expense"}`}></div>
-                          <div className="activity-text-info">
-                            <strong className="activity-customer-name">
-                              {isSale ? act.customerName || "Walk-In Customer" : act.description || "Expense"}
-                            </strong>
-                            <span className="activity-timestamp">
-                              {formatEthiopianDate(act.date, "short")} • {formatEthiopianTime(act.date)}
-                            </span>
-                          </div>
+              </header>
+              {tanks.length === 0 ? (
+                <p className="db-empty">No products yet. Add one in Inventory.</p>
+              ) : (
+                <ul className="db-tanks">
+                  {tanks.map((t) => (
+                    <li key={t.id} className={t.isLow ? "is-low" : ""} style={{ "--tank-color": t.color || "#0d9488" }}>
+                      <span className="db-tank-dot" aria-hidden="true" />
+                      <div className="db-tank-main">
+                        <div className="db-tank-line">
+                          <span className="db-tank-name">{t.name}</span>
+                          <span className="db-tank-stock">
+                            {liters(t.stock)} L
+                            {t.isLow && (
+                              <span className="ui-badge ui-badge--amber">
+                                <AlertTriangle size={11} /> Low
+                              </span>
+                            )}
+                          </span>
                         </div>
-
-                        <div className="activity-item-right">
-                          <strong className={`activity-amount ${isSale ? "text-emerald" : "text-rose"}`}>
-                            {isSale ? `+${(act.total || 0).toLocaleString()}` : `-${(act.amount || 0).toLocaleString()}`}{" "}
-                            {currency}
-                          </strong>
-
-                          {isSale && (
-                            <button
-                              type="button"
-                              className="btn-receipt-peek"
-                              onClick={() => onSelectReceipt(act)}
-                              title="View receipt"
-                            >
-                              <span>Receipt</span>
-                            </button>
-                          )}
+                        <div className="db-tank-bar" aria-hidden="true">
+                          <span style={{ width: `${t.level}%` }} />
                         </div>
+                        <div className="db-tank-meta">{t.sold > 0 ? `${liters(t.sold)} L sold` : "No sales"}</div>
                       </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="ui-card db-card">
+              <header className="db-card-head">
+                <div>
+                  <h3>Recent activity</h3>
+                  <p>Latest sales and expenses</p>
+                </div>
+                <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setActiveTab("sales")}>
+                  Sales <ArrowRight size={14} />
+                </button>
+              </header>
+              {activity.length === 0 ? (
+                <p className="db-empty">Nothing recorded yet. Your first sale will show up here.</p>
+              ) : (
+                <ul className="db-activity">
+                  {activity.map(({ kind, data }) =>
+                    kind === "sale" ? (
+                      <li key={`s-${data.id}`}>
+                        <button type="button" className="db-activity-row" onClick={() => setActiveReceipt?.(data)}>
+                          <span className="db-activity-icon is-sale">
+                            <ReceiptText size={15} />
+                          </span>
+                          <span className="db-activity-main">
+                            <span className="db-activity-title">{data.customerName || "Walk-in customer"}</span>
+                            <span className="db-activity-sub">
+                              {liters(saleLiters(data))} L · {data.paymentMethod || "Cash"} · {describeDate(data.date)}
+                            </span>
+                          </span>
+                          <span className="db-activity-amount is-in">+{money(data.total)}</span>
+                        </button>
+                      </li>
+                    ) : (
+                      <li key={`e-${data.id}`}>
+                        <div className="db-activity-row">
+                          <span className="db-activity-icon is-expense">
+                            <Wallet size={15} />
+                          </span>
+                          <span className="db-activity-main">
+                            <span className="db-activity-title">{data.title || data.description || "Expense"}</span>
+                            <span className="db-activity-sub">
+                              {data.category || "Expense"} · {describeDate(data.date)}
+                            </span>
+                          </span>
+                          <span className="db-activity-amount is-out">−{money(data.amount)}</span>
+                        </div>
+                      </li>
+                    )
+                  )}
+                </ul>
+              )}
+            </section>
+
+            <section className="ui-card db-card">
+              <header className="db-card-head">
+                <div>
+                  <h3>Customer credit</h3>
+                  <p>
+                    {openDebts.length > 0
+                      ? `${money(outstanding, 0)} ${currency} outstanding${overdueCount ? ` · ${overdueCount} overdue` : ""}`
+                      : "Unpaid balances, soonest due first"}
+                  </p>
+                </div>
+                <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setActiveTab("debts")}>
+                  Credit <ArrowRight size={14} />
+                </button>
+              </header>
+              {openDebts.length === 0 ? (
+                <p className="db-empty">No one owes you money right now.</p>
+              ) : (
+                <ul className="db-debts">
+                  {openDebts.slice(0, 6).map((d) => {
+                    const overdue = d.daysLeft !== null && d.daysLeft < 0;
+                    let dueText = "No due date";
+                    if (d.daysLeft !== null) {
+                      if (d.daysLeft < 0) dueText = `${-d.daysLeft} ${d.daysLeft === -1 ? "day" : "days"} overdue`;
+                      else if (d.daysLeft === 0) dueText = "Due today";
+                      else if (d.daysLeft === 1) dueText = "Due tomorrow";
+                      else dueText = `Due in ${d.daysLeft} days`;
+                    }
+                    return (
+                      <li key={d.id} className={overdue ? "is-overdue" : ""}>
+                        <span className="db-debt-avatar" aria-hidden="true">
+                          {(d.customerName || "?").trim().charAt(0).toUpperCase()}
+                        </span>
+                        <span className="db-debt-main">
+                          <span className="db-debt-name">{d.customerName || "Customer"}</span>
+                          <span className="db-debt-due">{dueText}</span>
+                        </span>
+                        <span className="db-debt-amount">{money(d.balance)}</span>
+                      </li>
                     );
-                  })
-                )}
-              </div>
-            </div>
+                  })}
+                </ul>
+              )}
+            </section>
           </div>
 
-          {/* 6. Optional Clean Accordion for Advanced Tools (Cash Drawer & Chemical Formula Mixer) */}
-          <div className="dashboard-advanced-tools-toggle-bar">
-            <button
-              type="button"
-              className="btn-advanced-tools-toggle"
-              onClick={() => {
-                soundFX.playPop();
-                setShowAdvancedTools(!showAdvancedTools);
-              }}
-            >
-              <span>
-                {showAdvancedTools
-                  ? "Hide Cash Drawer & Chemical Mixer [-]"
-                  : "Show Cash Drawer & Soap Chemical Mixer [+]"}
-              </span>
-            </button>
+          <div className="db-row db-row--tools">
+            <CashDrawerCard todaySales={todaySales} todayExpenses={todayExpenses} currency={currency} />
+
+            <section className={`ui-card db-card db-planner${showPlanner ? " is-open" : ""}`}>
+              <button
+                type="button"
+                className="db-planner-toggle"
+                aria-expanded={showPlanner}
+                onClick={() => setShowPlanner((open) => !open)}
+              >
+                <span className="db-kpi-icon" style={{ "--kpi-color": "var(--accent-purple)" }}>
+                  <FlaskConical size={18} />
+                </span>
+                <span className="db-planner-text">
+                  <strong>Production planner</strong>
+                  <span>Mix a new batch, refill a tank and log the chemical cost</span>
+                </span>
+                <ChevronDown size={18} className="db-planner-chevron" />
+              </button>
+              {showPlanner && (
+                <div className="db-planner-body">
+                  <BatchProductionWidget
+                    products={products}
+                    currency={currency}
+                    onRestockLiters={handleRestockLiters}
+                    onAddExpense={handleAddExpense}
+                  />
+                </div>
+              )}
+            </section>
           </div>
-
-          {showAdvancedTools && (
-            <div className="dashboard-widgets-section animate-fade">
-              <CashDrawerWidget
-                todaySales={periodSales}
-                todayExpenses={periodExpenses}
-                currency={currency}
-                cashierName={cashierName}
-              />
-
-              <BatchProductionWidget
-                products={products}
-                currency={currency}
-                onRestockLiters={onRestockLiters}
-                onAddExpense={onAddExpense}
-              />
-            </div>
-          )}
         </>
       )}
-
     </div>
   );
 }

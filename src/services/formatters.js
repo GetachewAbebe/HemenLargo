@@ -19,7 +19,11 @@ export const formatCurrency = (amount, currency = "ETB") => {
 export const formatSignedAmount = (amount, digits = 2) => {
   const num = Number(amount) || 0;
   const rounded = Number(num.toFixed(digits));
-  return `${rounded < 0 ? "-" : "+"}${Math.abs(rounded).toFixed(digits)}`;
+  const magnitude = Math.abs(rounded).toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  return `${rounded < 0 ? "-" : "+"}${magnitude}`;
 };
 
 // YYYY-MM-DD in the device's local time zone (Ethiopia is UTC+3, so
@@ -32,6 +36,23 @@ export const localDateKey = (value = new Date()) => {
 };
 
 export const getTodayDateStr = () => localDateKey();
+
+// A date in the shop's calendar, in English: "15 Tahsas 2019" or "Dec 24, 2026".
+export const formatShopDate = (value, calendarSystem = "ethiopian") => {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  if (calendarSystem === "gregorian") {
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  return formatEthiopianDate(d, "latinShort");
+};
+
+// "10:52 AM"
+export const formatShopTime = (value) => {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+};
 
 export const getDateDaysAhead = (days = 7) => {
   const d = new Date();

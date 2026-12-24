@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { Check, PackagePlus } from "lucide-react";
 import Modal from "../common/Modal";
 
 const PRODUCT_TYPES = [
@@ -46,39 +47,38 @@ export default function AddProductModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      icon={PackagePlus}
       title="Add product"
-      subtitle="Choose a product and enter its prices and opening stock."
+      subtitle="Choose the product type, then enter its prices and opening stock."
       maxWidth="560px"
     >
-      <form onSubmit={onSubmit} className="modal-form add-product-form">
-        <fieldset className="add-product-type-fieldset">
-          <legend className="form-label">Product type</legend>
-          <div className="add-product-type-options">
+      <form onSubmit={onSubmit} className="modal-form">
+        <div className="form-group" role="group" aria-label="Product type">
+          <span className="form-label">Product type</span>
+          <div className="option-cards">
             {PRODUCT_TYPES.map((type) => {
               const isSelected = selectedType.id === type.id;
               return (
                 <button
                   key={type.id}
                   type="button"
-                  className={`add-product-type-option ${isSelected ? "selected" : ""}`}
+                  className={`option-card${isSelected ? " is-selected" : ""}`}
                   aria-pressed={isSelected}
                   onClick={() => setNewProduct((current) => ({ ...current, category: type.id }))}
                 >
-                  <span className="add-product-type-mark" style={{ backgroundColor: type.color }} />
-                  <span>
+                  <span className="option-card-mark" style={{ backgroundColor: type.color }} />
+                  <span className="option-card-text">
                     <strong>{type.id}</strong>
-                    <small>{type.localName}</small>
+                    <small>{type.id === "Largo" ? "Liquid soap" : "Bleach & sanitizer"}</small>
                   </span>
-                  <span className="add-product-type-check" aria-hidden="true">
-                    {isSelected ? "✓" : ""}
-                  </span>
+                  {isSelected && <Check size={16} className="option-card-check" aria-hidden="true" />}
                 </button>
               );
             })}
           </div>
-        </fieldset>
+        </div>
 
-        <div className="add-product-pricing-grid">
+        <div className="form-group-row">
           <div className="form-group">
             <label className="form-label" htmlFor="add-product-price-1l">
               Selling price · 1 L ({currency})
@@ -113,7 +113,7 @@ export default function AddProductModal({
           </div>
         </div>
 
-        <div className="add-product-pricing-grid">
+        <div className="form-group-row">
           <div className="form-group">
             <label className="form-label" htmlFor="add-product-cost">
               Production cost · 1 L ({currency})
@@ -132,7 +132,7 @@ export default function AddProductModal({
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="add-product-opening-stock">
-              Opening stock (L)
+              Liters in tank now
             </label>
             <input
               id="add-product-opening-stock"
@@ -164,12 +164,17 @@ export default function AddProductModal({
           />
         </div>
 
-        <div className="add-product-margin-summary" aria-live="polite">
-          <span>Estimated profit per liter</span>
-          <strong className={!isProfitable ? "margin-loss" : isThin ? "margin-thin-text" : ""}>
-            {profit >= 0 ? "+" : ""}{profit.toFixed(2)} {currency}
-          </strong>
-          <span>Margin {marginPct}%</span>
+        <div className={`modal-result${!isProfitable ? " is-bad" : isThin ? " is-warn" : ""}`} aria-live="polite">
+          <span>
+            Profit per liter{" "}
+            <strong>
+              {profit >= 0 ? "+" : ""}
+              {profit.toFixed(2)} {currency}
+            </strong>
+          </span>
+          <span>
+            Margin <strong>{marginPct}%</strong>
+          </span>
         </div>
 
         <div className="modal-actions">

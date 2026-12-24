@@ -15,9 +15,10 @@ export default function ProfileModal({
   onResetDefaults,
   onImportData,
   onClearTransactionsOnly,
+  initialTab = "profile",
 }) {
   const { role } = useApp();
-  const [activeTab, setActiveTab] = useState("profile"); // 'profile' | 'settings'
+  const [activeTab, setActiveTab] = useState(initialTab); // 'profile' | 'settings'
   const [fullName, setFullName] = useState(currentUser?.fullName || config?.ownerName || "Getachew");
   const [phone, setPhone] = useState(currentUser?.phone || config?.phone || "+251 91 100 0000");
   const [shopName, setShopName] = useState(currentUser?.shopName || config?.shopName || "Sukie Liquid Soap");

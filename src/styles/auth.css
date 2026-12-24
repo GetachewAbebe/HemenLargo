@@ -332,3 +332,21 @@
   color: #64748b;
   font-size: 0.82rem;
 }
+
+/* Field wrapper and label used by the sign-in and new-password forms */
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.field-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

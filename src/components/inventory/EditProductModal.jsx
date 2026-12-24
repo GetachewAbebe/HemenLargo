@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { Pencil } from "lucide-react";
 import Modal from "../common/Modal";
 
 const COLOR_SWATCHES = [
@@ -40,13 +41,15 @@ export default function EditProductModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Edit Soap Formula"
-      subtitle={`Update pricing, formulation details, and thresholds for ${editForm.name}`}
+      icon={Pencil}
+      tone={editForm.color || "var(--primary)"}
+      title={`Edit ${editForm.name}`}
+      subtitle="Prices, alert level and how it looks on the register."
       maxWidth="580px"
     >
       <form onSubmit={onSubmit} className="modal-form">
         <div className="form-group">
-          <label className="form-label">Product Name (English)</label>
+          <label className="form-label">Name</label>
           <input
             type="text"
             required
@@ -58,7 +61,7 @@ export default function EditProductModal({
 
         <div className="form-group-row">
           <div className="form-group">
-            <label className="form-label">Local / Amharic Name</label>
+            <label className="form-label">Local name</label>
             <input
               type="text"
               className="form-input"
@@ -79,7 +82,7 @@ export default function EditProductModal({
 
         <div className="form-group-row">
           <div className="form-group">
-            <label className="form-label">Selling Price / 1 L ({currency}) *</label>
+            <label className="form-label">Price / 1 L ({currency})</label>
             <input
               type="number"
               step="0.5"
@@ -93,7 +96,7 @@ export default function EditProductModal({
             />
           </div>
           <div className="form-group">
-            <label className="form-label">Selling Price / 0.5 L ({currency}) *</label>
+            <label className="form-label">Price / 0.5 L ({currency})</label>
             <input
               type="number"
               step="0.5"
@@ -110,7 +113,7 @@ export default function EditProductModal({
             />
           </div>
           <div className="form-group">
-            <label className="form-label">Cost / Liter ({currency}) *</label>
+            <label className="form-label">Cost / 1 L ({currency})</label>
             <input
               type="number"
               step="0.5"
@@ -125,40 +128,23 @@ export default function EditProductModal({
           </div>
         </div>
 
-        {/* Dynamic Margin Indicator */}
-        <div className="live-margin-calc-box">
-          <div className="margin-calc-metric">
-            <span className="calc-metric-label">Unit Profit</span>
-            <strong className="calc-metric-val">
-              {profit >= 0 ? `+${profit.toFixed(2)}` : profit.toFixed(2)} {currency}
+        <div className={`modal-result${!isProfitable ? " is-bad" : isThin ? " is-warn" : ""}`} aria-live="polite">
+          <span>
+            Profit per liter{" "}
+            <strong>
+              {profit >= 0 ? "+" : ""}
+              {profit.toFixed(2)} {currency}
             </strong>
-          </div>
-          <div className="margin-calc-metric">
-            <span className="calc-metric-label">Gross Margin</span>
-            <strong className="calc-metric-val">{marginPct}%</strong>
-          </div>
-          <div
-            className={`margin-health-badge ${
-              !isProfitable
-                ? "margin-negative"
-                : isThin
-                ? "margin-thin"
-                : "margin-positive"
-            }`}
-          >
-            {!isProfitable ? (
-              <span>Loss</span>
-            ) : isThin ? (
-              <span>Thin</span>
-            ) : (
-              <span>Healthy Margin</span>
-            )}
-          </div>
+          </span>
+          <span>
+            Margin <strong>{marginPct}%</strong>
+            {!isProfitable ? " · selling at a loss" : isThin ? " · thin" : ""}
+          </span>
         </div>
 
         <div className="form-group-row">
           <div className="form-group">
-            <label className="form-label">Tank Low Alert Limit (Liters)</label>
+            <label className="form-label">Low-stock alert (L)</label>
             <input
               type="number"
               step="5"
@@ -171,7 +157,7 @@ export default function EditProductModal({
             />
           </div>
           <div className="form-group">
-            <label className="form-label">Fragrance / Scent</label>
+            <label className="form-label">Scent</label>
             <input
               type="text"
               className="form-input"
@@ -183,23 +169,23 @@ export default function EditProductModal({
 
         {/* Theme Color Swatches */}
         <div className="form-group">
-          <label className="form-label">Liquid Soap Tint</label>
-          <div className="color-swatches-grid">
+          <label className="form-label">Color</label>
+          <div className="swatch-row">
             {COLOR_SWATCHES.map((swatch) => (
               <button
                 key={swatch.hex}
                 type="button"
                 title={swatch.name}
-                className={`swatch-btn ${
-                  editForm.color === swatch.hex ? "swatch-selected" : ""
-                }`}
+                className={`swatch${editForm.color === swatch.hex ? " is-selected" : ""}`}
+                aria-label={swatch.name}
                 style={{ backgroundColor: swatch.hex }}
                 onClick={() => setEditForm({ ...editForm, color: swatch.hex })}
               />
             ))}
             <input
               type="color"
-              className="form-color-picker"
+              className="swatch-custom"
+              aria-label="Custom color"
               value={editForm.color || "#0d9488"}
               onChange={(e) => setEditForm({ ...editForm, color: e.target.value })}
             />
@@ -211,7 +197,7 @@ export default function EditProductModal({
             Cancel
           </button>
           <button type="submit" className="btn-modal-submit">
-            <span>Save Product Changes</span>
+            Save changes
           </button>
         </div>
       </form>
